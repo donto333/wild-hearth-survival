@@ -48,6 +48,7 @@ function resize() {
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   }
   ui.pointer = shot && aim ? toScreen(aim, drawnCamera, width, height) : null;
+  if (!shot) aim = null;
 }
 
 function draw() {
@@ -81,6 +82,7 @@ function interactive() {
     aim = null;
     ui.screen = screen;
     lastFrame = null;
+    if (screen === 'playing') canvas.focus({ preventScroll: true });
   }
 
   function start() {
@@ -96,6 +98,9 @@ function interactive() {
   }
 
   function pause() {
+    pressed.clear();
+    holding = false;
+    lastFrame = null;
     if (ui.screen === 'playing') setScreen('paused');
   }
 
@@ -112,7 +117,9 @@ function interactive() {
 
   function toggleCraft() {
     ui.crafting = !ui.crafting;
+    ui.recipeIndex = 0;
     ui.placement = null;
+    pressed.clear();
     holding = false;
   }
 
@@ -125,7 +132,12 @@ function interactive() {
   const hit = point => hudHit(game, ui, width, height, point);
   const world = point => toWorld(point, drawnCamera, width, height);
 
-  canvas.addEventListener('pointermove', event => { ui.pointer = fromEvent(event); });
+  canvas.addEventListener('pointermove', event => {
+    ui.pointer = fromEvent(event);
+    const selected = hit(ui.pointer);
+    if (selected) holding = false;
+    if (selected?.recipe) ui.recipeIndex = RECIPES.findIndex(recipe => recipe.id === selected.recipe);
+  });
   canvas.addEventListener('pointerleave', () => { ui.pointer = null; holding = false; });
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -140,11 +152,12 @@ function interactive() {
     }
 
     const selected = hit(point);
+    aim = null;
     if (selected) {
       if (selected.recipe) specificRecipe(selected.recipe);
       if (selected.action === 'craft') toggleCraft();
       else if (selected.action === 'mute') toggleMute(event);
-      else if (selected.action) performAction(game, selected.action);
+      else if (selected.action && !ui.crafting) performAction(game, selected.action);
       return;
     }
     if (ui.crafting) return;
@@ -172,22 +185,32 @@ function interactive() {
     sound.unlock(event);
     if (ui.screen !== 'playing') {
       if (ui.screen === 'paused' && (key === 'escape' || key === 'enter')) setScreen('playing');
-      else if (key === 'enter') {
-        canvas.focus({ preventScroll: true });
-        start();
-      }
+      else if (key === 'enter') start();
       return;
     }
 
-    pressed.add(key);
     if (key === 'escape') {
       if (ui.crafting || ui.placement) {
         ui.crafting = false;
         ui.placement = null;
       } else pause();
+      return;
     }
-    if (key === 'c') toggleCraft();
-    if (ui.crafting && /^[1-7]$/.test(key)) specificRecipe(RECIPES[Number(key) - 1].id);
+    if (key === 'c') {
+      toggleCraft();
+      return;
+    }
+    if (ui.crafting) {
+      if (key === 'arrowup' || key === 'w') ui.recipeIndex = (ui.recipeIndex + RECIPES.length - 1) % RECIPES.length;
+      if (key === 'arrowdown' || key === 's') ui.recipeIndex = (ui.recipeIndex + 1) % RECIPES.length;
+      if (key === 'enter') specificRecipe(RECIPES[ui.recipeIndex].id);
+      if (/^[1-7]$/.test(key)) {
+        ui.recipeIndex = Number(key) - 1;
+        specificRecipe(RECIPES[ui.recipeIndex].id);
+      }
+      return;
+    }
+    pressed.add(key);
     if (ACTION_KEYS[key]) {
       const target = ui.pointer && !hit(ui.pointer) ? world(ui.pointer) : null;
       performAction(game, ACTION_KEYS[key], target);
@@ -197,7 +220,10 @@ function interactive() {
   addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()));
   addEventListener('blur', pause);
   canvas.addEventListener('blur', pause);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => {
+    lastFrame = null;
+    if (document.hidden) pause();
+  });
 
   function simulate(seconds, input) {
     stepGame(game, seconds, input);
@@ -210,12 +236,18 @@ function interactive() {
     }
   }
 
-  attachPlaytestHook(query, () => ({ game, ui, camera: drawnCamera, width, height, unit, viewport }),
-    canvas, sound, seconds => { if (ui.screen === 'playing') simulate(seconds); });
-
   const has = (...keys) => Number(keys.some(key => pressed.has(key)));
+  const controls = () => ({
+    x: has('d', 'arrowright') - has('a', 'arrowleft'),
+    y: has('s', 'arrowdown') - has('w', 'arrowup'),
+    aim,
+  });
+  attachPlaytestHook(query, () => ({ game, ui, camera: drawnCamera, width, height, unit, viewport }),
+    canvas, sound, seconds => { if (ui.screen === 'playing') simulate(seconds, controls()); });
+
   function frame(now) {
-    const dt = lastFrame === null ? 0 : clamp((now - lastFrame) / 1000, 0, 0.1);
+    const gap = lastFrame === null ? 0 : (now - lastFrame) / 1000;
+    const dt = gap > 0.25 ? 0 : clamp(gap, 0, 0.05);
     lastFrame = now;
     if (ui.screen === 'playing') {
       const previousTime = time;
@@ -223,9 +255,7 @@ function interactive() {
       const pointer = ui.pointer && !hit(ui.pointer) && !ui.crafting ? ui.pointer : null;
       aim = pointer && world(pointer);
       if (aim && holding && !ui.placement && !game.cooldown) swing(game, aim);
-      const x = has('d', 'arrowright') - has('a', 'arrowleft');
-      const y = has('s', 'arrowdown') - has('w', 'arrowup');
-      simulate(dt, { x, y, aim });
+      simulate(dt, controls());
       stepFeedback(feedback, dt);
       if (ui.screen === 'playing') {
         advanceCamera(camera, game, pointer, width, height, dt);

@@ -1,6 +1,6 @@
 import { distance } from '../core/math.mjs';
 import { emit } from '../core/events.mjs';
-import { insideShell, pointNearNode, wallGap } from '../world/shell.mjs';
+import { footprintNearNode, insideShell, wallGap } from '../world/shell.mjs';
 import { canPay, costLabel, RECIPE } from './recipes.mjs';
 
 function spend(game, cost, point, name, event = 'build') {
@@ -45,6 +45,11 @@ export function craftWeapon(game, id) {
   return true;
 }
 
+export function hearthAim(hearth, aim) {
+  const top = hearth.canopy ? 85 : hearth.fuel ? 49 : 15;
+  return Math.hypot(aim.x - hearth.x, Math.max(aim.y - hearth.y, hearth.y - top - aim.y, 0));
+}
+
 export function placementAt(game, id, aim) {
   const recipe = RECIPE[id];
   if (!recipe || id === 'spear' || id === 'barbed') return null;
@@ -52,8 +57,9 @@ export function placementAt(game, id, aim) {
   const canPlace = recipeAvailable(game, id);
   if (id === 'canopy') {
     const point = hearth ?? aim;
-    return { x: point.x, y: point.y, kind: id, valid: canPlace &&
-      distance(game.player, point) < 164 && distance(aim, point) < 51 };
+    const reason = !canPlace ? 'Canopy unavailable' : distance(game.player, point) >= 164 ? 'Move closer to the hearth'
+      : hearthAim(hearth, aim) >= 37 ? 'Click the hearth to shelter it' : '';
+    return { x: point.x, y: point.y, kind: id, valid: !reason, reason };
   }
 
   const x = Math.round(aim.x / 8) * 8;
@@ -68,11 +74,15 @@ export function placementAt(game, id, aim) {
   const wallsClear = game.world.structures.every(other =>
     other.hp <= 0 || footprintGap(point, other) >= point.radius + other.radius + 5);
   const endsOnShell = ends(point).every(end => insideShell(end.x, end.y, point.radius + 15));
-  point.valid = canPlace && endsOnShell && distance(game.player, point) < 164 &&
-    footprint(game.player.x, game.player.y) >= point.radius + 15 &&
-    !pointNearNode(game.world, point, point.radius) && wallsClear &&
-    (!hearth || footprint(hearth.x, hearth.y) > point.radius + 28) &&
-    !game.creatures.some(enemy => enemy.hp > 0 && footprint(enemy.x, enemy.y) < point.radius + enemy.radius);
+  point.reason = !canPlace ? 'Recipe unavailable'
+    : !endsOnShell ? 'Move away from the rim'
+    : distance(game.player, point) >= 164 ? 'Move closer to build'
+    : footprint(game.player.x, game.player.y) < point.radius + 15 ? 'Leave room for yourself'
+    : hearth && footprint(hearth.x, hearth.y) < point.radius + hearth.radius ? 'Leave room around the hearth'
+    : !wallsClear || footprintNearNode(game.world, point) ? 'Choose clear ground'
+    : game.creatures.some(enemy => enemy.hp > 0 && footprint(enemy.x, enemy.y) < point.radius + enemy.radius)
+      ? 'A creature is in the way' : '';
+  point.valid = !point.reason;
   return point;
 }
 

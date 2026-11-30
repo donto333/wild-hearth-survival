@@ -9,7 +9,7 @@ export const RESOURCE = {
   reedwood: { item: 'wood', name: 'Reedwood', reach: 30, height: 74, color: '#d8ba85' },
   shellstone: { item: 'stone', name: 'Shellstone', reach: 27, height: 30, color: '#c0d6d3' },
   glowcap: { item: 'food', name: 'Glowcaps', reach: 25, height: 25, color: '#bce581' },
-  amber: { item: 'resin', name: 'Amber seam', reach: 24, height: 24, color: '#ffc268' },
+  amber: { item: 'resin', name: 'Amber seam', reach: 27, height: 33, color: '#ffc268' },
 };
 
 export function reedwoodScale(node) {
@@ -53,7 +53,7 @@ export function createShell(seed) {
       const radius = scale + (random() - 0.5) * 0.12;
       const kind = ring > 0 && i % (ring === 2 ? 6 : 14) === 0 ? 'amber' : kinds[i % kinds.length];
       const rich = ring === 2;
-      const stock = kind === 'amber' ? (rich ? 2 : 1) : (rich ? 6 : 3);
+      const stock = kind === 'amber' ? (rich ? 3 : 1) : (rich ? 6 : 3);
       nodes.push(resource(kind, Math.cos(angle) * SHELL_X * radius,
         Math.sin(angle) * SHELL_Y * radius, stock, rich));
     }
@@ -88,6 +88,6 @@ export function movePlayer(world, player, dx, dy) {
   constrainToShell(player, PLAYER_RADIUS);
 }
 
-export function pointNearNode(world, point, radius) {
-  return world.nodes.some(node => node.stock && distance(node, point) < radius + 12);
+export function footprintNearNode(world, point) {
+  return world.nodes.some(node => node.stock && wallGap(point, node.x, node.y) < point.radius + 12);
 }

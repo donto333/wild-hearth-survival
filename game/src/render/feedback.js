@@ -18,8 +18,10 @@ export function readEvents(game, feedback, sound) {
       const serial = ++feedback.serial;
       const angle = hash(serial, 26) * TAU;
       const speed = 25 + hash(serial, 17) * spread;
+      const side = Math.cos(angle) < 0 ? -1 : 1;
       feedback.particles.push({
-        x: event.x, y: event.y - 6, vx: Math.cos(angle) * speed,
+        x: event.x + (event.kind === 'resin' ? side * 35 : 0),
+        y: event.y - 6, vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 13, life: 0.28 + hash(serial, 32) * 0.59,
         color: event.color, size: 1.3 + hash(serial, 8) * 2.7,
       });

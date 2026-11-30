@@ -146,7 +146,7 @@ function gather(game, ui, feedback) {
     ['glowcap', 580, -98], ['glowcap', 420, 156], ['shellstone', 805, 124], ['shellstone', 502, -117],
   ]);
   game.world.nodes.push(seam);
-  Object.assign(game.player, { x: seam.x - 86, y: seam.y + 6 });
+  Object.assign(game.player, { x: seam.x - 90, y: seam.y + 6 });
   swing(game, seam);
   game.cooldown = 0;
   swing(game, seam);
@@ -176,7 +176,7 @@ function matriarch(game, ui, feedback) {
   ]);
   setClock(game, 4, 128);
   stock(game);
-  Object.assign(game.player, { x: -72, y: 54, facing: -1.45, health: 64 });
+  Object.assign(game.player, { x: -72, y: 54, facing: -1.8, health: 64 });
   build(game, 'hearth', 8, 64);
   build(game, 'canopy', 8, 64);
   game.weapon = 'barbed';

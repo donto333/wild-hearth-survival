@@ -1,7 +1,13 @@
 import { hash, TAU } from '../core/math.mjs';
 import { CALVING_SHORE } from '../world/journey.mjs';
-import { SHELL_X, SHELL_Y } from '../world/shell.mjs';
+import { insideShell, SHELL_X, SHELL_Y } from '../world/shell.mjs';
 import { line, oval, polygon } from './ink.js';
+
+const LANDSCAPES = [
+  ['#3c6e67', '#7f9265', '#31594b'], ['#436c80', '#7c9478', '#496d67'],
+  ['#557b79', '#8e9e7c', '#496b5c'], ['#526f86', '#9eafbc', '#536d83'],
+  ['#384e73', '#6c7381', '#454d61'],
+];
 
 export function drawUnderland(ctx, camera, w, h, clock, time) {
   const spread = Math.max(w, h) / camera.zoom;
@@ -12,24 +18,29 @@ export function drawUnderland(ctx, camera, w, h, clock, time) {
   ctx.fillStyle = clock.region.land;
   ctx.fillRect(left, top, right - left, bottom - top);
   const scroll = time * 32;
-  const cell = 185;
+  const cell = 210;
+  const [water, bank, shade] = LANDSCAPES[clock.index];
   for (let row = Math.floor(top / cell); row <= Math.ceil(bottom / cell); row++) {
     for (let column = Math.floor((left + scroll) / cell); column <= Math.ceil((right + scroll) / cell); column++) {
       const x = column * cell + hash(column, row, 1) * cell - scroll;
       const y = row * cell + hash(column, row, 2) * cell;
       const size = 40 + hash(column, row, 3) * 160;
-      oval(ctx, x, y, size, size * 0.29, '#182c3b2e');
-      oval(ctx, x - 16, y - 6, size * 0.95, size * 0.24, '#dcd89c19', '#c2d1be28', 2);
-      const kind = clock.index;
-      for (let i = 0; i < 6; i++) {
-        const px = x + (hash(i, row, column) - 0.5) * size * 1.5;
-        const py = y + (hash(i + 1, column, row) - 0.5) * size * 0.5;
-        if (kind === 0 || kind === 2) {
-          polygon(ctx, [[px - 11, py + 5], [px + 5, py - 24], [px + 14, py + 4]],
-            kind === 0 ? '#334f468e' : '#46645985');
-        } else {
-          line(ctx, [[px - 21, py], [px, py - 3], [px + 23, py]], kind === 3 ? '#ecf5ff72' : '#c6e1e255', 2);
-        }
+      if (insideShell(Math.abs(x) + size, Math.abs(y) + 105, 22)) continue;
+      oval(ctx, x, y, size, size * 0.34, water, '#c9d7bd48', 2);
+      for (let i = 0; i < 3; i++) {
+        const py = y + 8 + 8 * i;
+        line(ctx, [[x - size * 0.49, py], [x - size * 0.15, py + 2], [x + size * 0.3, py]],
+          '#c1d9cf79', i ? 1 : 2);
+      }
+      const ridge = clock.index >= 3 || hash(row, column, 6) > 0.74;
+      for (let i = 0; i < 9; i++) {
+        const px = x + (i - 4) * size * 0.2;
+        const py = y - 18 - hash(i, column, row) * 18;
+        const rise = (ridge ? 16 : 8) + hash(i, row, column) * (ridge ? 52 : 26);
+        const half = ridge ? 30 : 9;
+        polygon(ctx, [[px - half, py + 6], [px + 4, py - rise], [px + half, py + 4]], bank);
+        polygon(ctx, [[px + 4, py - rise], [px + half, py + 4], [px + 1, py + 6]], shade);
+        if (!ridge) line(ctx, [[px + 1, py], [px, py + 10]], shade, 2);
       }
     }
   }
@@ -130,7 +141,7 @@ export function drawTitan(ctx, time) {
   const step = time * 1.9;
   const legs = [
     [-515, -SHELL_Y + 39, 2.85], [380, -SHELL_Y + 26, -2.64],
-    [-500, SHELL_Y - 55, 0.36], [386, SHELL_Y - 46, -0.55],
+    [-500, SHELL_Y - 55, 0.36], [768, 146, -1.32],
   ];
   polygon(ctx, [[-780, -148], [-977, -126], [-1025, -24], [-963, 17], [-754, -31]], '#627469', '#35483e', 6);
   for (const [i, [x, y, turn]] of legs.entries()) flipper(ctx, x, y, turn, step + i * Math.PI);

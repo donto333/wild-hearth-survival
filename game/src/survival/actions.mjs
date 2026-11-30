@@ -1,9 +1,9 @@
 import { clamp, distance } from '../core/math.mjs';
 import { emit, hitPause } from '../core/events.mjs';
 import { stagger, woundCreature } from '../creatures/injury.mjs';
-import { reedwoodScale, RESOURCE } from '../world/shell.mjs';
-import { repairStructure } from './building.mjs';
-import { feedHearth, FLARE_RADIUS, nearLitHearth } from './hearth.mjs';
+import { reedwoodScale, RESOURCE, wallGap } from '../world/shell.mjs';
+import { hearthAim, repairStructure } from './building.mjs';
+import { feedHearth, FLARE_RADIUS, HEARTH_REACH, nearLitHearth } from './hearth.mjs';
 import { ITEMS, RECIPE } from './recipes.mjs';
 import { eatGlowcap, healWithResin } from './vitals.mjs';
 
@@ -19,7 +19,8 @@ export function aimedNode(game, aim) {
   for (const node of game.world.nodes) {
     if (!node.stock || distance(game.player, node) > 95) continue;
     const info = RESOURCE[node.kind];
-    const height = node.kind === 'reedwood' ? info.height * reedwoodScale(node) * (node.rich ? 1.17 : 1) : info.height;
+    const height = node.kind === 'reedwood' ? info.height * reedwoodScale(node) * (node.rich ? 1.17 : 1)
+      : node.kind === 'amber' && node.rich ? 48 : info.height;
     const nearestY = clamp(aim.y, node.y - height, node.y + 12);
     const gap = Math.hypot(aim.x - node.x, aim.y - nearestY);
     if (gap < info.reach && gap < nearest) {
@@ -93,17 +94,26 @@ export function flareHearth(game) {
 
 export function focusedStructure(game, aim) {
   const hearth = game.world.hearth;
-  if (hearth && distance(game.player, hearth) <= 82 &&
-      (!aim || distance(aim, hearth) <= 52)) return hearth;
-  if (!aim) return null;
-  return game.world.structures.find(item =>
-    distance(game.player, item) <= 82 && distance(aim, item) <= (item.kind === 'wall' ? 49 : 32)) ?? null;
+  const nearHearth = hearth && distance(game.player, hearth) <= HEARTH_REACH ? hearth : null;
+  if (!aim) return nearHearth;
+  let selected = nearHearth && hearthAim(hearth, aim) <= 33 ? hearth : null;
+  let nearest = selected ? Math.min(distance(aim, hearth), hearthAim(hearth, aim) + 15) : Infinity;
+  for (const item of game.world.structures) {
+    if (item.hp <= 0 || distance(game.player, item) > HEARTH_REACH) continue;
+    const lift = item.kind === 'lantern' ? 40 : item.kind === 'wall' ? 16 : 12;
+    const gap = Math.min(wallGap(item, aim.x, aim.y), wallGap(item, aim.x, aim.y + lift) + 6);
+    if (gap <= item.radius + 8 && gap < nearest) {
+      nearest = gap;
+      selected = item;
+    }
+  }
+  return selected;
 }
 
 export function performAction(game, action, aim) {
   if (game.outcome !== 'playing') return false;
   if (action === 'interact') {
-    const target = focusedStructure(game, aim) ?? focusedStructure(game, null);
+    const target = focusedStructure(game, aim) ?? ((!aim || !aimedNode(game, aim)) && focusedStructure(game, null));
     if (target?.kind === 'hearth') return feedHearth(game);
     if (target) return repairStructure(game, target);
   }

@@ -22,7 +22,7 @@ export const SIDES = [
 ];
 
 const WAVES = [
-  [[3, 'skitter', 3, 0], [33, 'skitter', 3, 0]],
+  [[8, 'skitter', 1, 0], [24, 'skitter', 2, 0], [46, 'skitter', 2, 0]],
   [[3, 'skitter', 4, 0], [17, 'ram', 1, 0], [43, 'skitter', 4, 1]],
   [[2, 'moth', 3, 1], [5, 'skitter', 5, 0], [23, 'ram', 1, 0], [29, 'moth', 3, 1]],
   [[2, 'skitter', 6, 0], [5, 'ram', 2, 0], [6, 'moth', 4, 1], [17, 'skitter', 6, 2]],

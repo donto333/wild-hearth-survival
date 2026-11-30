@@ -111,6 +111,7 @@ export async function withGameBrowser(run) {
     browser = spawn(chromePath, [
       '--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
       '--disable-gpu',
+      ...(process.env.MOSSBACK_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
       '--disable-background-networking', '--disable-component-update', '--disable-extensions',
       '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, 'about:blank',
     ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });

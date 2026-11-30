@@ -67,13 +67,18 @@ function amber(ctx, alive, rich, time) {
   polygon(ctx, [[-23, 0], [-17, -14], [-4, -19], [18, -14], [23, -1], [8, 7], [-12, 6]], '#6a7163', '#3f4c44', 2);
   line(ctx, [[-17, -1], [-9, -11], [-7, -1], [2, -6], [13, -9], [18, 1]], alive ? '#f1a454' : '#ca8a51', 3);
   if (!alive) return;
-  for (let i = 0; i < (rich ? 4 : 2); i++) {
-    const x = (i - 1) * 9;
-    const height = 12 + hash(i, 17) * 14;
-    polygon(ctx, [[x - 6, -2], [x - 4, -height + 4], [x + 2, -height], [x + 8, -height * 0.63], [x + 6, 1]],
-      '#c77742', '#65443c', 1.5);
-    polygon(ctx, [[x - 3, -height + 4], [x + 2, -height + 1], [x + 5, -height * 0.63], [x - 1, -4]], '#ffcf76');
-    if (Math.sin(time * 2.5 + x) > 0.7) line(ctx, [[x - 4, -height + 4], [x + 6, -height + 4]], '#ffffd4', 1.5);
+  const glow = ctx.createRadialGradient(0, -20, 2, 0, -20, 39);
+  glow.addColorStop(0, '#ff9a3c8a');
+  glow.addColorStop(1, '#ff802400');
+  oval(ctx, 0, -20, 39, 39, glow);
+  for (const [x, top, lean] of rich ? [[-15, -33, -8], [0, -48, 3], [14, -34, 8], [-11, -23, -5], [9, -21, 4]]
+    : [[-8, -23, -5], [6, -31, 5]]) {
+    const tip = x + lean;
+    polygon(ctx, [[x - 7, 0], [tip - 7, top + 9], [tip, top], [tip + 7, top + 8], [x + 7, -2]],
+      '#e36225', '#833b25', 2);
+    polygon(ctx, [[x - 5, -2], [tip - 6, top + 9], [tip, top + 1], [tip + 2, top + 10], [x + 2, -3]], '#ffae39');
+    line(ctx, [[tip - 5, top + 10], [tip, top + 2], [tip + 5, top + 8]], '#fff0a5', 1.9);
+    oval(ctx, tip - 2, top + 11, 1.6, 1.6, Math.sin(time * 3 + x) > 0 ? '#fff8bf' : '#ffcc63');
   }
 }
 
@@ -94,7 +99,7 @@ export function resourceBounds(node, highlight, title) {
   } else if (node.kind === 'glowcap') {
     box = title ? rect(-44, -56, 88, 88) : rect(-39, -49, 78, 61);
   } else {
-    box = rect(-27, -38, node.rich ? 61 : 56, 49);
+    box = rect(-31, node.rich ? -50 : -35, 63, node.rich ? 61 : 46);
   }
   if (highlight) box = union(box, rect(-30, -12, 60, 24));
   if (node.flash) box = union(box, rect(-30, -45, 60, 60));
@@ -123,7 +128,7 @@ export function drawResource(ctx, node, time, highlight, title = false) {
     const angle = time * 1.4 + node.x;
     oval(ctx, Math.cos(angle) * 19, -24 + Math.sin(angle) * 11, 2, 2, '#fff0bc');
   }
-  if (node.flash) {
+  if (node.flash && node.kind !== 'amber') {
     ctx.globalAlpha *= node.flash * 1.8;
     ctx.beginPath();
     ctx.arc(0, -15, 20 + (0.22 - node.flash) * 38, 0, TAU);

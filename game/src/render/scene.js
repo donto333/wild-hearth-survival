@@ -1,6 +1,6 @@
 import { SPECIES } from '../creatures/bestiary.mjs';
 import { focusedStructure, aimedNode } from '../survival/actions.mjs';
-import { drawLighting, drawWeather } from '../weather/atmosphere.js';
+import { boltBounds, drawLighting, drawWeather } from '../weather/atmosphere.js';
 import { drawFieldHud, drawReticle, hudRects, worldPrompt } from '../hud/field-hud.js';
 import { drawScreen } from '../hud/screens.js';
 import { drawBroodNest, drawChargeLane, drawCreature, creatureBounds } from './creature-art.js';
@@ -78,12 +78,13 @@ function drawFadedProp(ctx, row, time) {
   ctx.drawImage(canvas, 0, 0, width, height, left, top, width / pixelScale, height / pixelScale);
 }
 
-function drawActors(ctx, actors, game, time, title) {
+function drawActors(ctx, actors, game, time, title, ground) {
   const characters = actors.filter(row => row.type === 'player' || row.type === 'creature');
   for (const row of actors) {
     const { actor, type, bounds } = row;
+    if (ground !== (type === 'resource')) continue;
     const tall = type === 'resource' && actor.kind === 'reedwood' && actor.stock ||
-      type === 'structure' && ['hearth', 'canopy', 'lantern'].includes(actor.kind);
+      type === 'structure' && actor.kind === 'hearth';
     ctx.save();
     if (!title) ctx.lineJoin = 'round';
     if (tall && characters.some(other => other.actor.y <= actor.y && overlaps(other.bounds, bounds))) {
@@ -127,7 +128,9 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   if (ghost) actorRects.push(ghost);
   const edges = title || ui.capture ? [] : edgeSignals(game, waves, project, w, h)
     .filter(signal => ![...hud, ...actorRects].some(box => overlaps(box, signal.bounds, 5)));
+  const bolt = boltBounds(game, time, w, h);
   const overlay = [...hud, ...edges.map(signal => signal.bounds)];
+  if (bolt) overlay.push(bolt);
   const phase = !feedback.phase || title ? [] : fitLabels(ctx,
     [{ ...feedback.phase, x: (w - 134) / 2, y: 164, size: 22, phase: true }],
     [...overlay, ...actors.filter(row => row.type === 'player' || row.type === 'creature').map(row => row.bounds)], w, h);
@@ -135,25 +138,32 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   return { actors, hud, prompt, spot, waves, edges, labels: [...phase, ...fitLabels(ctx, labels, blocked, w, h)] };
 }
 
-export function renderScene(ctx, mask, game, ui, camera, feedback, w, h, time, aim) {
-  const title = ui.screen === 'title';
-  const layout = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
+function enterWorld(ctx, camera, w, h) {
   ctx.save();
   ctx.translate(w / 2, h * CENTER_Y);
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -camera.y);
+}
+
+export function renderScene(ctx, mask, game, ui, camera, feedback, w, h, time, aim) {
+  const title = ui.screen === 'title';
+  const layout = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
+  enterWorld(ctx, camera, w, h);
   drawUnderland(ctx, camera, w, h, game.clock, time);
   drawTitan(ctx, time);
   drawShell(ctx, game.clock.region, title);
   for (const nest of game.broodNests) drawBroodNest(ctx, nest, time);
+  drawActors(ctx, layout.actors, game, time, title, true);
+  ctx.restore();
+  if (game.outcome !== 'victory') drawLighting(ctx, mask, game, camera, toScreen, w, h, time, title);
+  enterWorld(ctx, camera, w, h);
   for (const enemy of game.creatures) drawChargeLane(ctx, enemy, time);
   drawRimSignals(ctx, layout.waves, time);
-  drawActors(ctx, layout.actors, game, time, title);
+  drawActors(ctx, layout.actors, game, time, title, false);
   if (layout.spot) drawStructure(ctx, layout.spot, time, true);
   drawParticles(ctx, feedback);
   ctx.restore();
   if (game.outcome !== 'victory') {
-    drawLighting(ctx, mask, game, camera, toScreen, w, h, time, title);
     drawWeather(ctx, game, time, w, h);
   }
   if (!title) {

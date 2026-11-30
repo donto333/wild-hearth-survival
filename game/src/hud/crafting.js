@@ -4,24 +4,34 @@ import { forecastLayout } from './forecast.js';
 import { icon } from './icons.js';
 import { keycap, label, panel, plaque, TONES, within } from './panels.js';
 
-export function craftingLayout(game, w) {
+export function craftingLayout(game, w, h) {
   const top = forecastLayout(w, game.forecasts[game.clock.index]);
-  const x = w - 452;
-  const y = top.y + top.h + 10;
+  const y = Math.max(149, top.y + top.h + 10);
   const stride = 55;
-  const rows = RECIPES.map((recipe, i) => ({ recipe, x: x + 10, y: y + 36 + i * stride, w: 416, h: stride - 4 }));
-  return { x, y, w: 436, h: 39 + RECIPES.length * stride, rows };
+  const fullHeight = 39 + RECIPES.length * stride;
+  const scale = Math.min(1, (h - 152 - y) / fullHeight);
+  const x = w - 16 - 436 * scale;
+  const rows = RECIPES.map((recipe, i) => ({
+    recipe, x: x + 10 * scale, y: y + (36 + i * stride) * scale, w: 416 * scale, h: (stride - 4) * scale,
+  }));
+  return { x, y, w: 436 * scale, h: fullHeight * scale, scale, rows };
 }
 
-export function drawCrafting(ctx, game, w) {
-  const { x, y, w: width, h, rows } = craftingLayout(game, w);
-  panel(ctx, x, y, width, h);
-  label(ctx, 'CRAFTING', x + 16, y + 19, 20, { color: TONES.gold });
-  keycap(ctx, 'Esc', x + width - 51, y + 8, 35);
-  for (const [i, row] of rows.entries()) {
-    const { recipe } = row;
+export function drawCrafting(ctx, game, ui, w, h) {
+  const layout = craftingLayout(game, w, h);
+  const { x, y, scale } = layout;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  panel(ctx, 0, 0, 436, layout.h / scale);
+  label(ctx, 'CRAFTING', 16, 19, 20, { color: TONES.gold });
+  keycap(ctx, 'Esc', 385, 8, 35);
+  for (const [i, entry] of layout.rows.entries()) {
+    const { recipe } = entry;
+    const row = { x: 10, y: (entry.y - y) / scale, w: 416, h: 51 };
     const ready = recipeAvailable(game, recipe.id);
-    plaque(ctx, row.x, row.y, row.w, row.h, false, !ready);
+    const active = i === (ui.recipeIndex ?? 0);
+    plaque(ctx, row.x, row.y, row.w, row.h, active, !ready);
     icon(ctx, recipe.id, row.x + 48, row.y + 19, 1.28);
     label(ctx, recipe.name, row.x + 70, row.y + 12, 18, { weight: 750 });
     const { hearth } = game.world;
@@ -34,11 +44,14 @@ export function drawCrafting(ctx, game, w) {
     label(ctx, recipe.detail, row.x + 11, row.y + row.h - 8, 16, { color: TONES.mild });
     keycap(ctx, String(i + 1), row.x + 6, row.y + 5);
   }
+  ctx.restore();
 }
 
-export function craftHit(game, w, point) {
-  const layout = craftingLayout(game, w);
+export function craftHit(game, w, h, point) {
+  const layout = craftingLayout(game, w, h);
   if (!within(point, layout)) return null;
+  if (within(point, { x: layout.x + 385 * layout.scale, y: layout.y + 8 * layout.scale,
+    w: 35 * layout.scale, h: 26 * layout.scale })) return { action: 'craft' };
   const row = layout.rows.find(item => within(point, item));
   return { recipe: row?.recipe.id };
 }

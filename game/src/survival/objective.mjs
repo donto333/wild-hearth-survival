@@ -34,7 +34,7 @@ export function objectiveFor(game) {
     if (near.length >= 3 && inReach && inventory.resin && !game.flareRest) {
       return 'Several creatures are close. Press Q at the hearth to flare.';
     }
-    if (near.length) return 'Aim and click to strike. Fight inside the hearth light.';
+    if (near.length) return 'Aim and hold click to strike. Fight inside the hearth light.';
     if (hearth.fuel < 55 && inventory.wood) return 'Use the lull to feed the hearth with F.';
     if (!inventory.wood && hearth.fuel < 48) return 'Gather nearby reedwood before the hearth goes out.';
     if (!nearLitHearth(game, player, lightRadius(game))) return 'Return to the hearth light before the next attack.';

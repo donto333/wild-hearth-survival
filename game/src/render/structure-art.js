@@ -69,20 +69,20 @@ function wall(ctx, item) {
     const x = (i - 4) * 8.6;
     const height = 16 + hash(i, 21) * 12;
     polygon(ctx, [[x - 5, -1], [x - 4, -height + 6], [x + 2, -height], [x + 5, -height + 5], [x + 5, 3]],
-      item.flash ? '#ebbb80' : i % 2 ? '#ad8258' : '#c4a273', '#5c4b3b', 1.5);
+      item.flash ? '#efbd83' : i % 2 ? '#b87c46' : '#d7a36c', '#f5cb8d', 1.2);
   }
   line(ctx, [[-39, -9], [-26, -13], [-13, -8], [0, -12], [15, -8], [29, -13], [38, -10]], '#e4c280', 2.5);
   ctx.restore();
 }
 
 function snare(ctx, item) {
-  oval(ctx, 0, 0, 27, 18, '#52604286', '#d7bd81', 1.2);
+  oval(ctx, 0, 0, 27, 18, '#41423d', '#ffdc90', 2.1);
   for (let i = 0; i < 9; i++) {
     const angle = i / 9 * TAU;
     const x = Math.cos(angle) * 20;
     const y = Math.sin(angle) * 12;
     polygon(ctx, [[x - 5, y + 6], [x + 1, y - (i % 2 ? 13 : 10)], [x + 6, y + 3]],
-      item.flash ? '#fff0b2' : '#d6ab75', '#63513e', 1.2);
+      item.flash ? '#fff0b2' : '#efac5d', '#ffe5ae', 1.25);
   }
   for (let i = 0; i < (item.hp ?? 3); i++) oval(ctx, (i - 1) * 8, 0, 2.7, 2.7, '#fff2ad');
 }
@@ -92,8 +92,8 @@ function lantern(ctx, item, time) {
   line(ctx, [[-8, 1], [-6, -34], [5, -48], [15, -47]], '#614c45', 5);
   line(ctx, [[-8, -2], [-7, -31], [4, -46], [15, -46]], '#b99c71', 2.5);
   line(ctx, [[11, -46], [11, -37]], '#edc383', 2.3);
-  box(ctx, 2, -37, 17, 25, 4, '#635271', '#ccb38e', 2);
-  const glow = item.hp ? 0.75 + Math.sin(time * 4) * 0.07 : 0.22;
+  box(ctx, 2, -38, 18, 27, 4, '#723c94', '#f6caff', 2.6);
+  const glow = item.hp ? 0.95 + Math.sin(time * 4) * 0.05 : 0.22;
   ctx.globalAlpha *= glow;
   box(ctx, 5, -34, 11, 19, 3, '#f1b8ff');
   line(ctx, [[9, -17], [11, -29]], '#fff2ff', 2.6);

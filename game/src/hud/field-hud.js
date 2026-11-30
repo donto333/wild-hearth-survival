@@ -24,13 +24,13 @@ export function hudRects(game, ui, w, h) {
     forecastLayout(w, game.forecasts[game.clock.index]), objectiveRect(w, h),
     beltPanel(w, h), muteRect(w, h),
   ];
-  if (ui.crafting) rects.push(craftingLayout(game, w));
+  if (ui.crafting) rects.push(craftingLayout(game, w, h));
   return rects;
 }
 
 export function hudHit(game, ui, w, h, point) {
   if (ui.crafting) {
-    const hit = craftHit(game, w, point);
+    const hit = craftHit(game, w, h, point);
     if (hit) return hit;
   }
   const belt = beltLayout(w, h).find(rect => within(point, rect));
@@ -66,7 +66,7 @@ export function drawFieldHud(ctx, game, ui, w, h) {
   const mute = muteRect(w, h);
   plaque(ctx, mute.x, mute.y, mute.w, mute.h, false);
   label(ctx, ui.muted ? 'M  Sound off' : 'M  Sound on', mute.x + 8, mute.y + 17, 17);
-  if (ui.crafting) drawCrafting(ctx, game, w);
+  if (ui.crafting) drawCrafting(ctx, game, ui, w, h);
 }
 
 export function worldPrompt(game, ui, aim) {
@@ -74,9 +74,9 @@ export function worldPrompt(game, ui, aim) {
   const spot = ui.placement && placementAt(game, ui.placement, aim);
   const direct = !spot && focusedStructure(game, aim);
   const node = !spot && !direct && aimedNode(game, aim);
-  const structure = direct || (!spot && !node && focusedStructure(game, null));
+  const structure = direct;
   const target = spot || structure || node;
-  const text = spot ? (spot.valid ? 'Click to place' : 'Cannot place here')
+  const text = spot ? (spot.valid ? 'Click to place' : spot.reason)
     : structure ? structurePrompt(game, structure)
       : node ? 'Click  ' + RESOURCE[node.kind].name + '  /  ' + node.stock + ' left' : '';
   return { target, text, spot, color: spot && !spot.valid ? TONES.error : TONES.cream };

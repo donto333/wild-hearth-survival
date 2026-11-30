@@ -17,7 +17,11 @@ export function drawCampStatus(ctx, game, x, y) {
   vitality(ctx, 'food', 'Hunger', x, y + 46, Math.floor(game.player.hunger), '#b8ca7e');
   const camp = game.world.hearth;
   const fuel = Math.ceil(camp?.fuel ?? 0);
-  vitality(ctx, 'hearth', 'Fuel', x, y + 80, fuel, fuel < 28 ? '#e88f63' : '#f0be79');
+  if (fuel) vitality(ctx, 'hearth', 'Fuel', x, y + 80, fuel, fuel < 28 ? '#e88f63' : '#f0be79');
+  else {
+    icon(ctx, 'hearth', x + 22, y + 94, 0.82);
+    label(ctx, camp ? 'Hearth out' : 'No hearth yet', x + 38, y + 94, 17, { color: TONES.mild });
+  }
   label(ctx, 'INVENTORY', x + 16, y + 128, 17, { color: TONES.gold });
   for (const [i, item] of Object.keys(ITEMS).entries()) {
     const bx = x + 13 + i * 54;

@@ -15,7 +15,7 @@ import { flareHearth, performAction, swing } from '../game/src/survival/actions.
 import { craftWeapon, placeStructure, placementAt } from '../game/src/survival/building.mjs';
 import { lightRadius } from '../game/src/survival/hearth.mjs';
 import { objectiveFor } from '../game/src/survival/objective.mjs';
-import { drawLighting } from '../game/src/weather/atmosphere.js';
+import { boltBounds, drawLighting } from '../game/src/weather/atmosphere.js';
 import { DAY_SECONDS, NIGHT_SECONDS, CYCLE, readClock, REGIONS } from '../game/src/world/journey.mjs';
 import { createShell, insideShell, regrowNodes, rimPoint, SHELL_X } from '../game/src/world/shell.mjs';
 import { runBot } from './balance.mjs';
@@ -93,6 +93,14 @@ hearth.fuel = 0;
 assert.equal(lightRadius(game), 0);
 assert.ok(performAction(game, 'interact', hearth));
 assert.equal(hearth.fuel, 31);
+
+const repairCamp = emptyGame(true);
+assert.ok(placeStructure(repairCamp, 'wall', { x: 40, y: 56 }));
+const closeWall = repairCamp.world.structures[0];
+closeWall.hp -= 20;
+assert.ok(performAction(repairCamp, 'interact', { x: 30, y: 35 }));
+assert.equal(closeWall.hp, closeWall.maxHp);
+assert.equal(repairCamp.world.hearth.fuel, 78);
 
 const mover = emptyGame();
 stepGame(mover, 0.033, { x: 1, y: 1 });
@@ -366,6 +374,15 @@ for (const { name, seed } of shots) {
   assert.equal(prompt, null, name);
   assert.deepEqual(labels.map(label => label.text).sort(), [...requiredLabels[name]].sort(), name);
   assert.ok(actors.some(actor => actor.type === 'player'), name);
+  for (const [i, panel] of hud.entries()) {
+    assert.ok(hud.slice(i + 1).every(other => !overlaps(panel, other, 6)), name + ': HUD panels overlap');
+  }
+  if (name === '2-gather') assert.ok(game.world.nodes.some(node => node.kind === 'amber' && node.stock > 0));
+  if (name === '4-matriarch') {
+    const bolt = boltBounds(game, time, w, h);
+    assert.ok(bolt);
+    assert.ok([...hud, ...labels.map(label => label.bounds)].every(box => !overlaps(bolt, box, 6)));
+  }
   const boxes = [...actors.map(({ actor, type, bounds }) => ({
     name: (actor.kind ?? type) + ' at ' + Math.round(actor.x) + ', ' + Math.round(actor.y), bounds,
   })), ...labels.map(({ text, bounds }) => ({ name: text, bounds }))];

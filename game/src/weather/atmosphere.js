@@ -19,8 +19,9 @@ function beaconHoles(mask, game, camera, project, w, h) {
   const radius = lightRadius(game) * camera.zoom;
   if (radius) {
     const p = project(hearth, camera, w, h);
-    oval(mask, p.x, p.y, radius, radius, radial(mask, p.x, p.y, radius,
-      [[0, '#000f'], [0.61, '#000f'], [0.86, '#000b'], [1, '#0000']]));
+    const r = game.clock.weather === 'Storm' ? radius * 0.8 : radius;
+    oval(mask, p.x, p.y, r, r, radial(mask, p.x, p.y, r,
+      [[0, '#000f'], [0.32, '#000e'], [0.72, '#0007'], [1, '#0000']]));
   }
   for (const item of game.world.structures) {
     if (item.kind !== 'lantern') continue;
@@ -52,7 +53,7 @@ function lightGlows(ctx, game, camera, project, w, h) {
   const radius = lightRadius(game) * camera.zoom;
   if (radius) {
     const p = project(hearth, camera, w, h);
-    const strength = game.flare > 0 ? '#ffcc788a' : '#ffbc446f';
+    const strength = game.flare > 0 ? '#ffab5298' : '#ffbc447a';
     oval(ctx, p.x, p.y, radius, radius, radial(ctx, p.x, p.y, radius,
       [[0, strength], [0.57, '#ffbd631e'], [1, '#ffba6800']]));
     if (game.clock.night) {
@@ -85,7 +86,7 @@ export function drawLighting(ctx, mask, game, camera, project, w, h, time, title
     const storm = clock.weather === 'Storm';
     const strength = clock.night ? clamp((clock.time - 91) / 15, 0.62, 1) : (16 - clock.remaining) / 18;
     mask.globalAlpha = strength;
-    mask.fillStyle = clock.dusk ? '#ed682881' : frost ? '#253e86a0' : storm ? '#181c4ba5' : '#10285792';
+    mask.fillStyle = clock.dusk ? '#ed682881' : frost ? '#253e86a0' : storm ? '#151337e8' : '#102857ae';
     mask.fillRect(0, 0, w, h);
     mask.globalAlpha = 1;
     mask.globalCompositeOperation = 'destination-out';
@@ -134,23 +135,29 @@ function fallingSnow(ctx, time, w, h) {
   ctx.fillRect(0, 0, w, h);
 }
 
+export function boltBounds(game, time, w, h) {
+  if (game.clock.weather !== 'Storm' || !stormFlash(time)) return null;
+  return { x: 282, y: 145, w: Math.min(122, w - 282), h: h * 0.25 };
+}
+
 export function drawWeather(ctx, game, time, w, h) {
   const weather = game.clock.weather;
   if (weather === 'Rain' || weather === 'Storm') fallingRain(ctx, time, w, h, weather === 'Storm');
   if (weather === 'Frost') fallingSnow(ctx, time, w, h);
-  if (weather !== 'Storm') return;
+  const site = boltBounds(game, time, w, h);
+  if (!site) return;
   const flash = stormFlash(time);
-  if (!flash) return;
+  const x = site.x + site.w * 0.55;
+  const y = site.y + 10;
+  const drop = site.h - 20;
+  const bolt = [[x + 25, y], [x - 14, y + drop * 0.43], [x + 13, y + drop * 0.39],
+    [x - 27, y + drop * 0.74], [x - 5, y + drop * 0.67], [x - 43, y + drop]];
   ctx.save();
-  ctx.globalAlpha = flash;
-  ctx.fillStyle = '#dceaff';
-  ctx.fillRect(0, 0, w, h);
-  const x = w * (0.57 + hash(Math.floor((time + 1.66) / 12.9), 23) * 0.26);
-  const bolt = [[x + 42, 0], [x - 10, h * 0.17], [x + 23, h * 0.16],
-    [x - 34, h * 0.28], [x - 8, h * 0.25], [x - 74, h * 0.43]];
   ctx.globalAlpha = Math.min(1, flash * 4);
-  line(ctx, bolt, '#778efa9c', 14);
+  oval(ctx, x - 8, y + drop * 0.46, 88, drop * 0.73,
+    radial(ctx, x - 8, y + drop * 0.46, 88, [[0, '#8e8aff55'], [1, '#8e8aff00']]));
+  line(ctx, bolt, '#8b85ffa0', 13);
   line(ctx, bolt, '#e8f0ff', 4);
-  line(ctx, [bolt[3], [x + 14, h * 0.31], [x + 31, h * 0.41]], '#bacbff', 2);
+  line(ctx, [bolt[3], [x + 11, y + drop * 0.82], [x + 23, y + drop * 0.95]], '#bacbff', 2);
   ctx.restore();
 }
