@@ -11,7 +11,8 @@ async function captureShot(devTools, origin, shot, pageErrors) {
   await waitFor(async () => {
     if (pageErrors.length) throw new Error(`Page errors while rendering ${shot.name}`);
     try {
-      return await evaluate(devTools, `location.href === ${JSON.stringify(url)} && window.__shotReady === true`);
+      return await evaluate(devTools, `location.href === ${JSON.stringify(url)} && window.__shotReady === true &&
+        document.title.startsWith('MOSSBACK') && typeof window.__mossbackPlaytest === 'undefined'`);
     } catch (error) {
       if (!/execution context|cannot find context/i.test(error.message)) throw error;
       return false;
@@ -39,6 +40,6 @@ try {
     for (const shot of selected) await captureShot(devTools, origin, shot, pageErrors);
   });
 } catch (error) {
-  console.error(`Screenshot capture failed: ${error.message}`);
+  console.error(`MOSSBACK screenshot capture failed: ${error.message}`);
   process.exitCode = 1;
 }

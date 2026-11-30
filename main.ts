@@ -20,6 +20,6 @@ try {
   }
   writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, caps));
 } catch (error) {
-  console.error(`Could not package Wild Hearth: ${(error as Error).message}`);
+  console.error(`Could not package MOSSBACK: ${(error as Error).message}`);
   process.exitCode = 1;
 }
