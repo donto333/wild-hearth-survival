@@ -1,6 +1,7 @@
 import { box, lettering, line, oval } from '../render/ink.js';
 import { icon } from './icons.js';
 import { keycap, label, panel, plaque, section, TONES, within } from './panels.js';
+import { CONTENT_SUMMARY } from './field-hud.js';
 
 const LESSONS = [
   { kind: 'wood', title: 'Gather before dusk', lines: ['WASD or arrows to move.', 'Click trees, outcrops and caps.', 'Rim groves carry more.'] },
@@ -54,6 +55,7 @@ function title(ctx, w, h) {
   label(ctx, 'Make camp on the shell of a wandering titan.', 61, top + 189, 18, { color: TONES.cream });
   label(ctx, 'Survive five nights to reach the Calving Shore.', 61, top + 215, 18, { color: TONES.cream });
   button(ctx, titleButton(w, h), 'Begin crossing');
+  label(ctx, CONTENT_SUMMARY, 61, titleButton(w, h).y + 78, 17, { color: TONES.gold });
   lessonCards(ctx, 54, h - 161, Math.min(w - 108, 1020));
 }
 

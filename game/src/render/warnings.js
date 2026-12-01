@@ -16,7 +16,7 @@ export function signaledWaves(game) {
 
 const ICON_SCALE = { skitter: 0.64, ram: 0.38, moth: 0.47, matriarch: 0.26 };
 
-function groupSides(waves) {
+export function groupSides(waves) {
   const sides = new Map();
   for (const wave of waves) {
     if (!sides.has(wave.side)) sides.set(wave.side, []);

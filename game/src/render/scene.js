@@ -3,6 +3,7 @@ import { focusedStructure, aimedNode } from '../survival/actions.mjs';
 import { boltBounds, drawLighting, drawWeather } from '../weather/atmosphere.js';
 import { drawFieldHud, drawReticle, hudRects, worldPrompt } from '../hud/field-hud.js';
 import { drawScreen } from '../hud/screens.js';
+import { chartBounds, drawShellChart } from '../hud/shell-chart.js';
 import { drawBroodNest, drawChargeLane, drawCreature, creatureBounds } from './creature-art.js';
 import { drawParticles } from './feedback.js';
 import { overlaps, rect } from './geometry.js';
@@ -131,10 +132,14 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   const edges = title ? [] : edgeSignals(game, waves, project, w, h)
     .filter(signal => ![...hud, ...actorRects].some(box => overlaps(box, signal.bounds, 5)));
   const bolt = boltBounds(game, time, w, h);
-  const overlay = [...hud, ...edges.map(signal => signal.bounds)];
-  if (bolt) overlay.push(bolt);
-  if (game.player.swing) overlay.push(projectedBounds(game.player, swingBounds(game), camera, w, h));
-  return { actors, hud, prompt, spot, waves, edges, labels: fitLabels(ctx, labels, [...overlay, ...actorRects], w, h) };
+  const blocked = [...hud, ...edges.map(signal => signal.bounds), ...actorRects];
+  if (bolt) blocked.push(bolt);
+  if (game.player.swing) blocked.push(projectedBounds(game.player, swingBounds(game), camera, w, h));
+  const fitted = fitLabels(ctx, labels, blocked, w, h);
+  const eyes = projectedBounds({ x: 810, y: -99 }, rect(144, -101, 99, 181), camera, w, h);
+  blocked.push(eyes, ...fitted.map(entry => entry.bounds));
+  const chart = ui.screen === 'playing' && chartBounds(w, h, blocked);
+  return { actors, hud, prompt, spot, waves, edges, labels: fitted, chart };
 }
 
 function enterWorld(ctx, camera, w, h) {
@@ -170,9 +175,11 @@ export function renderScene(ctx, mask, game, ui, camera, feedback, w, h, time, a
     drawWorldLabels(ctx, layout.labels);
     if (ui.screen === 'playing' || ui.screen === 'paused') {
       drawFieldHud(ctx, game, ui, w, h);
+      if (layout.chart) drawShellChart(ctx, game, layout.waves, layout.chart);
       if (ui.pointer) {
         const cursor = rect(ui.pointer.x - 12, ui.pointer.y - 8, 24, 16);
-        if (!layout.labels.some(entry => overlaps(entry.bounds, cursor))) drawReticle(ctx, ui.pointer, layout.prompt, w, h);
+        if ((!layout.chart || !overlaps(layout.chart, cursor)) &&
+            !layout.labels.some(entry => overlaps(entry.bounds, cursor))) drawReticle(ctx, ui.pointer, layout.prompt, w, h);
       }
     }
   }

@@ -141,8 +141,9 @@ function cover(game, ui, feedback) {
   swing(game, target);
   game.player.swing = 0.12;
   readEvents(game, feedback);
-  feedback.labels[0].lift -= 3;
-  feedback.labels[1].x += 60;
+  feedback.labels[0].x -= 35;
+  feedback.labels[0].lift += 4;
+  feedback.labels[1].x += 176;
   stepFeedback(feedback, 0.055);
   ui.cover = true;
   ui.headline = ['BURN IT OR BUILD IT', '5 nights on a walking titan - reach the Calving Shore', 23];
@@ -200,6 +201,8 @@ function matriarch(game, ui, feedback) {
   flareHearth(game);
   readEvents(game, feedback);
   stepFeedback(feedback, 0.11);
+  Object.assign(feedback.labels[1], { x: 33, lift: 107 });
+  Object.assign(feedback.labels[2], { x: 61, lift: 1 });
   game.flare -= 0.64;
   ui.headline = ['NIGHT 5:', 'THE BARNACLE MATRIARCH'];
   game.arrivalIndex = 6;

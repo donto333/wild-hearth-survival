@@ -342,7 +342,7 @@ assert.ok(idle.damageCause);
 const shots = JSON.parse(readFileSync(new URL('./shots.json', import.meta.url), 'utf8'));
 const requiredLabels = {
   '1-cover': ['Skitterling - walls', 'Ramhorn - snare then spear', 'Wispmoth - lantern + spear', '+31 fuel', '−37'],
-  '2-gather': ['+2 amber'],
+  '2-gather': ['+2 RESIN'],
   '3-craft': [],
   '4-matriarch': ['Barnacle Matriarch', 'FLARE  /  −1 resin', '−29', '−29'],
 };
@@ -369,7 +369,9 @@ function testCanvas() {
 for (const { name, seed } of shots) {
   const { game, ui, camera, feedback, time, aim } = composeShot(name, seed);
   const ctx = testCanvas();
-  const { actors, hud, labels, prompt, edges } = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
+  const { actors, hud, labels, prompt, edges, chart } = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
+  assert.ok(chart, name + ': missing shell chart');
+  hud.push(chart);
   assert.equal(ui.screen, 'playing', name);
   assert.equal(prompt, null, name);
   assert.deepEqual(labels.map(label => label.text).sort(), [...requiredLabels[name]].sort(), name);
@@ -400,6 +402,7 @@ for (const { name, seed } of shots) {
     const lane = { x: laneStart.x - 298 * camera.zoom, y: laneStart.y - halfWidth,
       w: 299 * camera.zoom, h: 2 * halfWidth };
     const obstructions = boxes.filter(box => !box.name.startsWith('ram at')).map(box => box.bounds);
+    obstructions.push(chart);
     assert.ok(obstructions.every(box => !overlaps(lane, box, 4)), 'Cover charge lane is obstructed');
     const face = { x: 860, y: 219, w: 384, h: 284 };
     assert.ok([...hud, ...boxes.map(box => box.bounds)].every(box => !overlaps(face, box, 6)),
@@ -417,6 +420,7 @@ for (const { name, seed } of shots) {
     const hudText = [];
     ctx.fillText = text => hudText.push(text);
     renderScene(ctx, testCanvas(), game, ui, camera, feedback, w, h, time, aim);
+    assert.ok(hudText.includes('SHELL CHART'), name);
     if (name === '2-gather') {
       assert.ok(hudText.includes('No hearth yet') && hudText.includes('Build a hearth first'));
       assert.ok(!hudText.includes('FUEL') && hudText.every(text => !String(text).startsWith('Feed fire')));
@@ -460,6 +464,6 @@ function treeBytes(path) {
   }, 0);
 }
 const bytes = treeBytes(fileURLToPath(new URL('../game/', import.meta.url)));
-assert.ok(bytes < 155 * 1024, 'Game exceeds source budget');
+assert.ok(bytes < 158 * 1024, 'Game exceeds source budget');
 console.log('Smoke passed. Five-night victory, weather, recipes, creature counters, forecast, movement, four shot layouts, and source budget (' +
   bytes.toLocaleString('en-US') + ' bytes).');

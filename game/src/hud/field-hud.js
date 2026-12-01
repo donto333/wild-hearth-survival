@@ -2,7 +2,7 @@ import { aimedNode, focusedStructure, structurePrompt } from '../survival/action
 import { placementAt, recipeAvailable } from '../survival/building.mjs';
 import { nearLitHearth } from '../survival/hearth.mjs';
 import { objectiveFor } from '../survival/objective.mjs';
-import { RECIPE } from '../survival/recipes.mjs';
+import { RECIPE, RECIPES } from '../survival/recipes.mjs';
 import { RESOURCE } from '../world/shell.mjs';
 import { DAY_SECONDS, REGIONS } from '../world/journey.mjs';
 import { CAMP_HEIGHT, drawBelt, beltLayout, beltPanel, drawCampStatus, drawJourney } from './camp-status.js';
@@ -10,6 +10,10 @@ import { craftHit, craftingLayout, drawCrafting } from './crafting.js';
 import { drawForecast, forecastLayout } from './forecast.js';
 import { label, panel, plaque, TONES, within } from './panels.js';
 import { lettering, line, oval } from '../render/ink.js';
+import { SPECIES } from '../creatures/bestiary.mjs';
+
+const weatherCount = new Set(REGIONS.flatMap(({ day, night }) => [day, night])).size;
+export const CONTENT_SUMMARY = `${Object.keys(SPECIES).length - 1} creature kinds + 1 boss · ${RECIPES.length} builds/crafts · ${weatherCount} weathers · ${REGIONS.length} regions`;
 
 function muteRect(w, h) {
   return { x: w - 134, y: h - 49, w: 118, h: 33 };
@@ -34,12 +38,14 @@ function phaseBanner({ clock }, ui) {
   return clock.time < 5 ? GATHER : null;
 }
 
-function drawBanner(ctx, banner, w) {
+function drawBanner(ctx, banner, w, cover) {
   const width = w - 670;
   const [title, detail, size = 36] = banner;
   const center = 268 + width / 2;
   panel(ctx, 268, 16, width, 86);
-  for (const [text, y, fontSize] of [[title, 40, 39], [detail, 77, size]]) {
+  const rows = cover ? [[title, 36, 39], [detail, 64, size], [CONTENT_SUMMARY, 87, 17]]
+    : [[title, 40, 39], [detail, 77, size]];
+  for (const [text, y, fontSize] of rows) {
     ctx.save();
     ctx.translate(center, y);
     ctx.font = `700 ${fontSize}px Georgia, serif`;
@@ -89,7 +95,7 @@ function ready(game, action) {
 export function drawFieldHud(ctx, game, ui, w, h) {
   drawCampStatus(ctx, game, 16, 16);
   const banner = phaseBanner(game, ui);
-  if (banner) drawBanner(ctx, banner, w);
+  if (banner) drawBanner(ctx, banner, w, ui.cover);
   drawJourney(ctx, game.clock, 268, banner ? 112 : 16, w - 670);
   drawForecast(ctx, game, w);
   const { x, y, w: width, h: height } = objectiveRect(w, h);
