@@ -1,19 +1,16 @@
-import { clamp, distance } from '../core/math.mjs';
+import { clamp, decayTimers, distance } from '../core/math.mjs';
 import { emit } from '../core/events.mjs';
 
-export const MAX_FUEL = 100;
+const MAX_FUEL = 100;
 export const WOOD_FUEL = 31;
 export const HEARTH_REACH = 82;
 export const FLARE_RADIUS = 390;
 
-export function flarePower(game) {
-  return clamp(game.flare / 0.55, 0, 1);
-}
-
 export function lightRadius(game) {
   const hearth = game.world.hearth;
   if (!hearth?.fuel) return 0;
-  return 71 + Math.sqrt(hearth.fuel / MAX_FUEL) * 163 + flarePower(game) * 140;
+  const flare = clamp(game.flare / 0.55, 0, 1);
+  return 71 + Math.sqrt(hearth.fuel / MAX_FUEL) * 163 + flare * 140;
 }
 
 export function nearLitHearth(game, actor = game.player, reach = HEARTH_REACH) {
@@ -23,8 +20,7 @@ export function nearLitHearth(game, actor = game.player, reach = HEARTH_REACH) {
 
 export function updateHearth(game, dt, clock) {
   const hearth = game.world.hearth;
-  game.flare = Math.max(0, game.flare - dt);
-  game.flareRest = Math.max(0, game.flareRest - dt);
+  decayTimers(game, dt, 'flare', 'flareRest');
   if (!hearth?.fuel) return;
   const rain = clock.weather === 'Rain' || clock.weather === 'Storm';
   const gusts = clock.weather === 'Storm' ? 0.35 + Math.sin(clock.time * 2) * 0.31 : 0;

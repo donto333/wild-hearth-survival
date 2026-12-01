@@ -1,6 +1,6 @@
 import { distance } from '../core/math.mjs';
 import { lightRadius, nearLitHearth } from './hearth.mjs';
-import { WELL_FED } from './vitals.mjs';
+import { vulnerableToFrost } from './vitals.mjs';
 
 export function objectiveFor(game) {
   const { world, player, inventory, clock } = game;
@@ -22,7 +22,7 @@ export function objectiveFor(game) {
     ? 'The hearth is out. Get beside it and press F to relight it.'
     : 'The hearth is out. Gather wood and return to relight it.';
   if (hearth.fuel < (clock.night ? 29 : 17) && inventory.wood) return 'Hearth fuel is low. Get beside it and press F.';
-  if (clock.weather === 'Frost' && player.hunger < WELL_FED && !nearLitHearth(game, player, lightRadius(game))) {
+  if (vulnerableToFrost(game, clock.weather)) {
     return 'Frost is draining your health. Get inside the hearth light.';
   }
   if ((player.hunger < 63 || player.health < 55) && inventory.food && inReach && !player.eatRest) {

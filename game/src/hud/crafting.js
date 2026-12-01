@@ -35,27 +35,27 @@ export function drawCrafting(ctx, game, ui, w, h) {
   const counters = new Set(forecast.groups.flatMap(group => COUNTERS[group.kind]));
   if (forecast.weather === 'Rain' || forecast.weather === 'Storm') counters.add('canopy');
   if (forecast.weather === 'Frost') counters.add('hearth');
-  for (const [i, entry] of layout.rows.entries()) {
-    const { recipe } = entry;
-    const row = { x: 10, y: (entry.y - y) / scale, w: 416, h: 51 };
-    const ready = recipeAvailable(game, recipe.id);
+  for (const [i, { recipe, y: top }] of layout.rows.entries()) {
+    const { id, name, cost, detail } = recipe;
+    const rowY = (top - y) / scale;
+    const ready = recipeAvailable(game, id);
     const active = i === (ui.recipeIndex ?? 0);
-    plaque(ctx, row.x, row.y, row.w, row.h, active, !ready);
-    if (counters.has(recipe.id)) {
-      plaque(ctx, 232, row.y + 4, 83, 19, true);
-      label(ctx, 'TONIGHT', 273.5, row.y + 13, 16, { align: 'center', color: TONES.gold, weight: 800 });
+    plaque(ctx, 10, rowY, 416, 51, active, !ready);
+    if (counters.has(id)) {
+      plaque(ctx, 232, rowY + 4, 83, 19, true);
+      label(ctx, 'TONIGHT', 273.5, rowY + 13, 16, { align: 'center', color: TONES.gold, weight: 800 });
     }
-    icon(ctx, recipe.id, row.x + 48, row.y + 19, 1.28);
-    label(ctx, recipe.name, row.x + 70, row.y + 12, 18, { weight: 750 });
+    icon(ctx, id, 58, rowY + 19, 1.28);
+    label(ctx, name, 80, rowY + 12, 18, { weight: 750 });
     const { hearth } = game.world;
-    const built = recipe.id === 'hearth' && hearth || recipe.id === 'canopy' && hearth?.canopy;
-    const equipped = recipe.id === 'spear' && game.weapon !== 'knife' || recipe.id === 'barbed' && game.weapon === 'barbed';
+    const built = id === 'hearth' && hearth || id === 'canopy' && hearth?.canopy;
+    const equipped = id === 'spear' && game.weapon !== 'knife' || id === 'barbed' && game.weapon === 'barbed';
     const status = built ? 'Built' : equipped ? 'Equipped' : ready ? 'Affordable' : 'Unavailable';
-    label(ctx, status, row.x + row.w - 10, row.y + 12, 17,
+    label(ctx, status, 416, rowY + 12, 17,
       { align: 'right', color: ready ? TONES.green : built || equipped ? TONES.gold : TONES.error });
-    label(ctx, costLabel(recipe.cost), row.x + 70, row.y + 28, 16, { color: TONES.gold });
-    label(ctx, recipe.detail, row.x + 11, row.y + row.h - 8, 16, { color: TONES.mild });
-    keycap(ctx, String(i + 1), row.x + 6, row.y + 5);
+    label(ctx, costLabel(cost), 80, rowY + 28, 16, { color: TONES.gold });
+    label(ctx, detail, 21, rowY + 51 - 8, 16, { color: TONES.mild });
+    keycap(ctx, String(i + 1), 16, rowY + 5);
   }
   ctx.restore();
 }

@@ -3,17 +3,19 @@ import { clamp, seededRandom } from '../core/math.mjs';
 export const DAY_SECONDS = 100;
 export const NIGHT_SECONDS = 70;
 export const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
+
+function crossingRegion(name, day, night, ground, moss, land, sky) {
+  return { name, day, night, ground, moss, land, sky };
+}
+
 export const REGIONS = [
-  { name: 'Fern March', day: 'Clear', night: 'Clear', ground: '#68764e', moss: '#94a15b', land: '#526c5c', sky: '#f4d994' },
-  { name: 'Siltwater', day: 'Rain', night: 'Rain', ground: '#526c57', moss: '#7caa75', land: '#466571', sky: '#a1c2cb' },
-  { name: 'Hollow Reeds', day: 'Fog', night: 'Fog', ground: '#5c7163', moss: '#8eae8c', land: '#657b78', sky: '#cad4ba' },
-  { name: 'Rime Shelf', day: 'Clear', night: 'Frost', ground: '#626e75', moss: '#a2b4ac', land: '#627f92', sky: '#c7dfed' },
-  { name: 'Breaker Coast', day: 'Rain', night: 'Storm', ground: '#575b6b', moss: '#97a58a', land: '#3d526c', sky: '#d7a3a3' },
+  crossingRegion('Fern March', 'Clear', 'Clear', '#68764e', '#94a15b', '#526c5c', '#f4d994'),
+  crossingRegion('Siltwater', 'Rain', 'Rain', '#526c57', '#7caa75', '#466571', '#a1c2cb'),
+  crossingRegion('Hollow Reeds', 'Fog', 'Fog', '#5c7163', '#8eae8c', '#657b78', '#cad4ba'),
+  crossingRegion('Rime Shelf', 'Clear', 'Frost', '#626e75', '#a2b4ac', '#627f92', '#c7dfed'),
+  crossingRegion('Breaker Coast', 'Rain', 'Storm', '#575b6b', '#97a58a', '#3d526c', '#d7a3a3'),
 ];
-export const CALVING_SHORE = {
-  name: 'Calving Shore', day: 'Clear', night: 'Clear', ground: '#788657', moss: '#b6b971',
-  land: '#70a89f', sky: '#ffe2a5',
-};
+export const CALVING_SHORE = crossingRegion('Calving Shore', 'Clear', 'Clear', '#788657', '#b6b971', '#70a89f', '#ffe2a5');
 export const SIDES = [
   { name: 'North', short: 'N', angle: -Math.PI / 2 },
   { name: 'East', short: 'E', angle: 0 },

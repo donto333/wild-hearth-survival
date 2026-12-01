@@ -1,4 +1,4 @@
-import { distance, mix, seededRandom } from './math.mjs';
+import { angleBetween, decayTimers, distance, mix, seededRandom } from './math.mjs';
 import { emit } from './events.mjs';
 import { createShell, movePlayer, regrowNodes } from '../world/shell.mjs';
 import { makeForecasts, readClock, REGIONS } from '../world/journey.mjs';
@@ -31,12 +31,11 @@ function stepPlayer(game, dt, controls) {
   movePlayer(game.world, player, player.vx * dt, player.vy * dt);
   player.stride += Math.hypot(player.vx, player.vy) * dt * 0.072;
   if (controls.aim && distance(player, controls.aim) > 1) {
-    player.facing = Math.atan2(controls.aim.y - player.y, controls.aim.x - player.x);
+    player.facing = angleBetween(player, controls.aim);
   } else if (x || y) {
     player.facing = Math.atan2(y, x);
   }
-  player.flash = Math.max(0, player.flash - dt);
-  player.swing = Math.max(0, player.swing - dt);
+  decayTimers(player, dt, 'flash', 'swing');
 }
 
 function startDawn(game, clock) {

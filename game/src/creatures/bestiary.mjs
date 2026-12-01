@@ -1,8 +1,12 @@
+function speciesProfile(name, plural, color, counter, hp, radius, speed, bite) {
+  return { name, plural, color, counter, hp, radius, speed, bite };
+}
+
 export const SPECIES = {
-  skitter: { name: 'Skitterling', plural: 'Skitterlings', color: '#f68c6b', counter: 'Walls & snares', hp: 32, radius: 13, speed: 120, bite: 8 },
-  ram: { name: 'Ramhorn', plural: 'Ramhorns', color: '#a9c9ed', counter: 'Snare, then spear', hp: 125, radius: 25, speed: 74, bite: 15 },
-  moth: { name: 'Wispmoth', plural: 'Wispmoths', color: '#e4caff', counter: 'Lure, spear or flare', hp: 45, radius: 15, speed: 105, bite: 3 },
-  matriarch: { name: 'Barnacle Matriarch', plural: 'Barnacle Matriarch', color: '#ffc77c', counter: 'Dodge, snare & barb', hp: 620, radius: 40, speed: 77, bite: 25 },
+  skitter: speciesProfile('Skitterling', 'Skitterlings', '#f68c6b', 'Walls & snares', 32, 13, 120, 8),
+  ram: speciesProfile('Ramhorn', 'Ramhorns', '#a9c9ed', 'Snare, then spear', 125, 25, 74, 15),
+  moth: speciesProfile('Wispmoth', 'Wispmoths', '#e4caff', 'Lure, spear or flare', 45, 15, 105, 3),
+  matriarch: speciesProfile('Barnacle Matriarch', 'Barnacle Matriarch', '#ffc77c', 'Dodge, snare & barb', 620, 40, 77, 25),
 };
 
 export function makeCreature(kind, point, phase = 0) {

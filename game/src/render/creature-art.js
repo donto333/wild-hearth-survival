@@ -1,5 +1,5 @@
 import { hash, TAU } from '../core/math.mjs';
-import { box, line, oval, polygon } from './ink.js';
+import { box, closedCurve, line, oval, polygon, translateCanvas } from './ink.js';
 import { rect, turned, union } from './geometry.js';
 import { SPECIES } from '../creatures/bestiary.mjs';
 
@@ -49,17 +49,11 @@ function moth(ctx, time, flash) {
   for (const side of [-1, 1]) {
     ctx.save();
     ctx.scale(1, side * span);
-    ctx.beginPath();
-    ctx.moveTo(4, 2);
-    ctx.bezierCurveTo(9, 11, 19, 34, 3, 33);
-    ctx.bezierCurveTo(-6, 34, -7, 23, -11, 20);
-    ctx.bezierCurveTo(-29, 25, -23, 8, -9, 3);
-    ctx.closePath();
-    ctx.fillStyle = '#9754c8';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = flash ? '#fff5d6' : '#f8d6ff';
-    ctx.stroke();
+    closedCurve(ctx, [4, 2], [
+      [9, 11, 19, 34, 3, 33],
+      [-6, 34, -7, 23, -11, 20],
+      [-29, 25, -23, 8, -9, 3],
+    ], '#9754c8', flash ? '#fff5d6' : '#f8d6ff', 2);
     line(ctx, [[5, 6], [8, 21], [3, 30], [-11, 19], [-10, 9]], '#f6d9fb', 1.7);
     oval(ctx, 1, 19, 5, 7, '#afa3cf', '#fff1fa', 1.2);
     ctx.restore();
@@ -67,8 +61,7 @@ function moth(ctx, time, flash) {
   oval(ctx, -4, 0, 14, 4, '#a791c8', '#655779', 1.6);
   oval(ctx, 8, 0, 5, 4.4, '#692f80', '#e9a8ff', 1.4);
   for (const y of [-2.4, 2.4]) eye(ctx, 10, y, 1.65, '#f8b4ff');
-  line(ctx, [[9, -3], [14, -9], [19, -10]], '#ffe3fa', 1.5);
-  line(ctx, [[9, 3], [14, 9], [19, 10]], '#ffe3fa', 1.5);
+  for (const side of [-1, 1]) line(ctx, [[9, side * 3], [14, side * 9], [19, side * 10]], '#ffe3fa', 1.5);
 }
 
 function matriarch(ctx, time, flash) {
@@ -76,8 +69,9 @@ function matriarch(ctx, time, flash) {
     for (let i = 0; i < 4; i++) {
       const x = -29 + i * 16;
       const stride = Math.sin(time * 8 + i * 3) * 7;
-      line(ctx, [[x, side * 15], [x - 9 + stride, side * 35], [x - 2 + stride, side * 45]], '#493c44', 10);
-      line(ctx, [[x, side * 15], [x - 9 + stride, side * 35], [x - 2 + stride, side * 45]], '#9e6b61', 5);
+      const leg = [[x, side * 15], [x - 9 + stride, side * 35], [x - 2 + stride, side * 45]];
+      line(ctx, leg, '#493c44', 10);
+      line(ctx, leg, '#9e6b61', 5);
     }
   }
   oval(ctx, -9, 0, 39, 33, '#873754', flash ? '#fff5d6' : '#ffd0a2', 3);
@@ -102,9 +96,8 @@ function matriarch(ctx, time, flash) {
 
 const ART = { skitter, ram, moth, matriarch };
 
-export function creatureIcon(ctx, kind, x, y, size = 1) {
-  ctx.save();
-  ctx.translate(x, y);
+export function creatureIcon(ctx, kind, x, y, size) {
+  translateCanvas(ctx, x, y);
   ctx.scale(size, size);
   ART[kind](ctx, 0.35, false);
   ctx.restore();
@@ -114,8 +107,7 @@ export function drawChargeLane(ctx, enemy, time) {
   if (enemy.mode !== 'windup' && enemy.mode !== 'charge') return;
   const length = enemy.kind === 'matriarch' ? 462 : 270;
   const width = enemy.laneWidth ?? enemy.radius + 15;
-  ctx.save();
-  ctx.translate(enemy.x, enemy.y);
+  translateCanvas(ctx, enemy.x, enemy.y);
   ctx.rotate(enemy.chargeAngle);
   const flash = 0.64 + Math.sin(time * 27) * 0.27;
   ctx.globalAlpha = flash;
@@ -173,21 +165,20 @@ export function creatureBounds(enemy, time) {
 
 export function drawCreature(ctx, enemy, time) {
   const { scale, lift } = creaturePose(enemy, time);
-  ctx.save();
-  ctx.translate(enemy.x, enemy.y);
-  oval(ctx, 0, 6, enemy.radius * 1.2, enemy.radius * 0.5, '#101b27cc');
-  ctx.save();
-  ctx.translate(0, lift);
-  ctx.rotate(enemy.facing);
+  const { x, y, radius, kind, facing, stun, phase, flash, chill, hp, maxHp } = enemy;
+  translateCanvas(ctx, x, y);
+  oval(ctx, 0, 6, radius * 1.2, radius * 0.5, '#101b27cc');
+  translateCanvas(ctx, 0, lift);
+  ctx.rotate(facing);
   ctx.scale(scale, scale);
-  ART[enemy.kind](ctx, enemy.stun ? enemy.phase : time + enemy.phase, enemy.flash > 0);
+  ART[kind](ctx, stun ? phase : time + phase, flash > 0);
   ctx.restore();
 
-  if (enemy.stun > 0 || enemy.chill > 0) {
+  if (stun > 0 || chill > 0) {
     for (let i = 0; i < 3; i++) {
       const angle = time * 4 + i * TAU / 3;
-      const x = Math.cos(angle) * enemy.radius * 0.6;
-      const y = -enemy.radius - 10 + Math.sin(angle) * 4;
+      const x = Math.cos(angle) * radius * 0.6;
+      const y = -radius - 10 + Math.sin(angle) * 4;
       line(ctx, [[x - 3, y], [x + 3, y]], '#ffe8a4', 2);
       line(ctx, [[x, y - 3], [x, y + 3]], '#ffe8a4', 2);
     }
@@ -195,8 +186,7 @@ export function drawCreature(ctx, enemy, time) {
   const bar = healthBar(enemy);
   if (bar) {
     box(ctx, bar.x, bar.y, bar.w, bar.h, 2, '#352f3b', '#ffe0ac', 1);
-    box(ctx, bar.x + 1, bar.y + 1, Math.max(1, (bar.w - 2) * enemy.hp / enemy.maxHp), bar.h - 2, 1,
-      SPECIES[enemy.kind].color);
+    box(ctx, bar.x + 1, bar.y + 1, Math.max(1, (bar.w - 2) * hp / maxHp), bar.h - 2, 1, SPECIES[kind].color);
   }
   ctx.restore();
 }

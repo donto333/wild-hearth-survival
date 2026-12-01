@@ -1,7 +1,7 @@
 import { hash, TAU } from '../core/math.mjs';
 import { reedwoodScale } from '../world/shell.mjs';
 import { rect, union } from './geometry.js';
-import { line, oval, polygon } from './ink.js';
+import { line, oval, paintPath, polygon, radialGradient } from './ink.js';
 
 function reedwood(ctx, alive, rich, time, title, shape) {
   const sway = Math.sin(time * 1.8 + (rich ? 3 : 0) + shape * 6) * 2;
@@ -45,9 +45,7 @@ function glowcaps(ctx, alive, rich, time, title) {
   oval(ctx, 0, 2, rich ? 31 : 26, 9, '#313e35a2');
   if (alive) {
     const radius = title ? 44 : 37;
-    const halo = ctx.createRadialGradient(0, -12, 1, 0, -12, radius);
-    halo.addColorStop(0, title ? '#d5e77458' : '#d5e77430');
-    halo.addColorStop(1, '#d5e77400');
+    const halo = radialGradient(ctx, 0, -12, 1, radius, [[0, title ? '#d5e77458' : '#d5e77430'], [1, '#d5e77400']]);
     oval(ctx, 0, -12, radius, radius, halo);
   }
   const count = alive ? (rich ? 6 : 4) : 3;
@@ -67,9 +65,7 @@ function amber(ctx, alive, rich, time) {
   polygon(ctx, [[-23, 0], [-17, -14], [-4, -19], [18, -14], [23, -1], [8, 7], [-12, 6]], '#6a7163', '#3f4c44', 2);
   line(ctx, [[-17, -1], [-9, -11], [-7, -1], [2, -6], [13, -9], [18, 1]], alive ? '#f1a454' : '#ca8a51', 3);
   if (!alive) return;
-  const glow = ctx.createRadialGradient(0, -20, 2, 0, -20, 39);
-  glow.addColorStop(0, '#ff9a3c8a');
-  glow.addColorStop(1, '#ff802400');
+  const glow = radialGradient(ctx, 0, -20, 2, 39, [[0, '#ff9a3c8a'], [1, '#ff802400']]);
   oval(ctx, 0, -20, 39, 39, glow);
   for (const [x, top, lean] of rich ? [[-15, -33, -8], [0, -48, 3], [14, -34, 8], [-11, -23, -5], [9, -21, 4]]
     : [[-8, -23, -5], [6, -31, 5]]) {
@@ -87,22 +83,22 @@ function resourceShake(node) {
 }
 
 export function resourceBounds(node, highlight, title) {
+  const { kind, rich, stock, flash } = node;
   let box;
-  if (node.kind === 'reedwood') {
+  if (kind === 'reedwood') {
     const scale = title ? 1 : reedwoodScale(node);
-    const rich = node.rich && node.stock;
-    const width = node.stock ? (rich ? 69 : 55) : node.rich ? 39 : 34;
-    const height = node.stock ? (rich ? 107 : 91) : 18;
+    const width = stock ? (rich ? 69 : 55) : rich ? 39 : 34;
+    const height = stock ? (rich ? 107 : 91) : 18;
     box = rect(-width * scale, -height * scale, width * 2 * scale, (height + 11) * scale);
-  } else if (node.kind === 'shellstone') {
-    box = node.rich ? rect(-35, -38, 70, 50) : rect(-28, -31, 56, 43);
-  } else if (node.kind === 'glowcap') {
+  } else if (kind === 'shellstone') {
+    box = rich ? rect(-35, -38, 70, 50) : rect(-28, -31, 56, 43);
+  } else if (kind === 'glowcap') {
     box = title ? rect(-44, -56, 88, 88) : rect(-39, -49, 78, 61);
   } else {
-    box = rect(-31, node.rich ? -50 : -35, 63, node.rich ? 61 : 46);
+    box = rect(-31, rich ? -50 : -35, 63, rich ? 61 : 46);
   }
   if (highlight) box = union(box, rect(-30, -12, 60, 24));
-  if (node.flash) box = union(box, rect(-30, -45, 60, 60));
+  if (flash) box = union(box, rect(-30, -45, 60, 60));
   box.x += resourceShake(node);
   return box;
 }
@@ -110,31 +106,30 @@ export function resourceBounds(node, highlight, title) {
 const ART = { reedwood, shellstone, glowcap: glowcaps, amber };
 
 export function drawResource(ctx, node, time, highlight, title = false) {
+  const { x, y, kind, rich, stock, flash } = node;
   ctx.save();
-  ctx.translate(node.x + resourceShake(node), node.y);
+  ctx.translate(x + resourceShake(node), y);
   if (highlight) {
     ctx.setLineDash([4, 4]);
     oval(ctx, 0, 0, 29, 11, '#f5d78d25', '#ffecac', 2);
     ctx.setLineDash([]);
   }
   ctx.save();
-  if (node.kind === 'reedwood' && !title) {
+  if (kind === 'reedwood' && !title) {
     const size = reedwoodScale(node);
     ctx.scale(size, size);
   }
-  ART[node.kind](ctx, node.stock > 0, node.rich, time, title, title ? 0 : hash(node.x, node.y, 83));
+  ART[kind](ctx, stock > 0, rich, time, title, title ? 0 : hash(x, y, 83));
   ctx.restore();
-  if (node.rich && node.stock && node.kind !== 'reedwood') {
-    const angle = time * 1.4 + node.x;
+  if (rich && stock && kind !== 'reedwood') {
+    const angle = time * 1.4 + x;
     oval(ctx, Math.cos(angle) * 19, -24 + Math.sin(angle) * 11, 2, 2, '#fff0bc');
   }
-  if (node.flash && node.kind !== 'amber') {
-    ctx.globalAlpha *= node.flash * 1.8;
+  if (flash && kind !== 'amber') {
+    ctx.globalAlpha *= flash * 1.8;
     ctx.beginPath();
-    ctx.arc(0, -15, 20 + (0.22 - node.flash) * 38, 0, TAU);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#fff5ce';
-    ctx.stroke();
+    ctx.arc(0, -15, 20 + (0.22 - flash) * 38, 0, TAU);
+    paintPath(ctx, null, '#fff5ce', 2);
   }
   ctx.restore();
 }

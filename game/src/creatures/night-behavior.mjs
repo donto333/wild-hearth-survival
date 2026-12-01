@@ -1,12 +1,44 @@
-import { clamp, distance } from '../core/math.mjs';
+import { angleBetween, clamp, decayTimers, distance } from '../core/math.mjs';
 import { emit } from '../core/events.mjs';
 import { damageStructure } from '../survival/building.mjs';
 import { lightRadius } from '../survival/hearth.mjs';
 import { hurtPlayer } from '../survival/vitals.mjs';
-import { blockingWall, constrainToShell } from '../world/shell.mjs';
+import { blockingWall, moveCreature } from '../world/shell.mjs';
 import { SPECIES } from './bestiary.mjs';
-import { updateCharge } from './charge.mjs';
-import { stagger, woundCreature } from './injury.mjs';
+import { recoverCharge, stagger, woundCreature } from './injury.mjs';
+
+function updateCharge(game, enemy, target, dt, pace) {
+  const boss = enemy.kind === 'matriarch';
+  const player = game.player;
+  enemy.chargeWait = Math.max(0, enemy.chargeWait - dt);
+  if (enemy.mode === 'approach') {
+    if (enemy.chargeWait || distance(enemy, target) > (boss ? 305 : 234)) return false;
+    const angle = angleBetween(enemy, target);
+    Object.assign(enemy, { chargeAngle: angle, facing: angle, mode: 'windup', timer: boss ? 1.02 : 0.87 });
+    emit(game, 'charge', enemy, 'CHARGE', '#ffb567');
+    return true;
+  }
+
+  enemy.timer -= dt;
+  if (enemy.mode === 'windup' && enemy.timer <= 0) {
+    Object.assign(enemy, { mode: 'charge', timer: boss ? 1.1 : 0.75, chargeHit: false });
+  } else if (enemy.mode === 'charge') {
+    const speed = (boss ? 420 : 360) * (0.55 + pace * 0.45);
+    const x = enemy.x + Math.cos(enemy.chargeAngle) * dt * speed;
+    const y = enemy.y + Math.sin(enemy.chargeAngle) * dt * speed;
+    const wall = moveCreature(game.world, enemy, x, y);
+    if (wall) {
+      damageStructure(game, wall, boss ? 65 : 52);
+    } else if (!enemy.chargeHit && distance(player, enemy) < enemy.radius + 17) {
+      enemy.chargeHit = true;
+      hurtPlayer(game, boss ? 40 : 31, boss ? 'Matriarch charge' : 'Ramhorn charge', enemy);
+    }
+    if (enemy.timer <= 0 || wall) recoverCharge(enemy, 0.78, boss ? 2.8 : 4.9);
+  } else if (enemy.mode === 'recover' && enemy.timer <= 0) {
+    enemy.mode = 'approach';
+  }
+  return true;
+}
 
 function takeSnare(game, enemy) {
   if (enemy.kind === 'moth' || enemy.snareGrace > 0) return;
@@ -57,18 +89,15 @@ function onContact(game, enemy, target, species) {
 }
 
 function creep(game, enemy, target, dt, speed) {
-  const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+  const angle = angleBetween(enemy, target);
   let heading = angle;
   if (enemy.wall?.hp > 0 && enemy.detour > 0) heading += enemy.phase < 0.5 ? 1.27 : -1.27;
   else enemy.wall = null;
   const x = enemy.x + Math.cos(heading) * dt * speed;
   const y = enemy.y + Math.sin(heading) * dt * speed;
-  const wall = enemy.kind !== 'moth' && blockingWall(game.world, x, y, enemy.radius);
+  const wall = moveCreature(game.world, enemy, x, y);
   if (!wall) {
-    enemy.x = x;
-    enemy.y = y;
     enemy.facing = angle;
-    constrainToShell(enemy, enemy.radius);
   } else {
     enemy.wall = wall;
     enemy.detour = 0.55 + enemy.phase * 0.35;
@@ -82,12 +111,8 @@ function creep(game, enemy, target, dt, speed) {
 function moveEnemy(game, enemy, dt, radius) {
   const species = SPECIES[enemy.kind];
   const hearth = game.world.hearth;
-  enemy.stun = Math.max(0, enemy.stun - dt);
-  enemy.flash = Math.max(0, enemy.flash - dt);
-  enemy.bite = Math.max(0, enemy.bite - dt);
-  enemy.detour = Math.max(0, enemy.detour - dt);
+  decayTimers(enemy, dt, 'stun', 'flash', 'bite', 'detour', 'chill');
   enemy.snareGrace = Math.max(0, (enemy.snareGrace ?? 0) - dt);
-  enemy.chill = Math.max(0, enemy.chill - dt);
   const inLight = Boolean(radius && distance(hearth, enemy) < radius);
   if (inLight && !enemy.inLight) enemy.chill = enemy.kind === 'matriarch' ? 0.08 : 0.29 + enemy.phase * 0.53;
   enemy.inLight = inLight;
@@ -108,26 +133,10 @@ function moveEnemy(game, enemy, dt, radius) {
 }
 
 function creepFromKnockback(game, enemy, dt) {
-  const x = enemy.x + enemy.kx * dt;
-  const y = enemy.y + enemy.ky * dt;
-  if (enemy.kind === 'moth' || !blockingWall(game.world, x, y, enemy.radius)) {
-    enemy.x = x;
-    enemy.y = y;
-    constrainToShell(enemy, enemy.radius);
-  }
+  moveCreature(game.world, enemy, enemy.x + enemy.kx * dt, enemy.y + enemy.ky * dt);
   const damp = Math.exp(-8 * dt);
   enemy.kx *= damp;
   enemy.ky *= damp;
-}
-
-function displace(game, enemy, dx, dy) {
-  const x = enemy.x + dx;
-  const y = enemy.y + dy;
-  if (enemy.kind === 'moth' || !blockingWall(game.world, x, y, enemy.radius)) {
-    enemy.x = x;
-    enemy.y = y;
-    constrainToShell(enemy, enemy.radius);
-  }
 }
 
 export function separateCreatures(game, dt) {
@@ -141,13 +150,13 @@ export function separateCreatures(game, dt) {
       const desired = (a.radius + b.radius) * 1.10;
       const gap = distance(a, b);
       if (gap >= desired) continue;
-      const angle = gap > 0.001 ? Math.atan2(b.y - a.y, b.x - a.x) : i * 2.4 + j;
+      const angle = gap > 0.001 ? angleBetween(a, b) : i * 2.4 + j;
       const strength = (desired - gap) * clamp(dt * 9, 0, 0.5);
       const dx = Math.cos(angle) * strength;
       const dy = Math.sin(angle) * strength;
       const share = b.radius / (a.radius + b.radius);
-      displace(game, a, -dx * share, -dy * share);
-      displace(game, b, dx * (1 - share), dy * (1 - share));
+      moveCreature(game.world, a, a.x - dx * share, a.y - dy * share);
+      moveCreature(game.world, b, b.x + dx * (1 - share), b.y + dy * (1 - share));
     }
   }
 }

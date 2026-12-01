@@ -1,4 +1,4 @@
-import { clamp, distance } from '../core/math.mjs';
+import { angleBetween, clamp, distance } from '../core/math.mjs';
 import { emit, hitPause } from '../core/events.mjs';
 import { stagger, woundCreature } from '../creatures/injury.mjs';
 import { reedwoodScale, RESOURCE, wallGap } from '../world/shell.mjs';
@@ -7,10 +7,14 @@ import { feedHearth, FLARE_RADIUS, HEARTH_REACH, nearLitHearth } from './hearth.
 import { ITEMS, RECIPE } from './recipes.mjs';
 import { eatGlowcap, healWithResin } from './vitals.mjs';
 
+function weaponProfile(reach, damage, arc, duration, targets) {
+  return { reach, damage, arc, duration, targets };
+}
+
 export const WEAPONS = {
-  knife: { name: 'Shell knife', reach: 60, damage: 17, arc: 0.77, duration: 0.31, targets: 2 },
-  spear: { name: 'Reed spear', reach: 96, damage: 37, arc: 0.62, duration: 0.44, targets: 3 },
-  barbed: { name: 'Barbed spear', reach: 108, damage: 61, arc: 0.67, duration: 0.45, targets: 3 },
+  knife: weaponProfile(60, 17, 0.77, 0.31, 2),
+  spear: weaponProfile(96, 37, 0.62, 0.44, 3),
+  barbed: weaponProfile(108, 61, 0.67, 0.45, 3),
 };
 
 export function aimedNode(game, aim) {
@@ -45,13 +49,12 @@ export function swing(game, aim) {
   if (game.cooldown > 0 || game.outcome !== 'playing') return false;
   const player = game.player;
   const weapon = WEAPONS[game.weapon];
-  const direction = Math.atan2(aim.y - player.y, aim.x - player.x);
-  player.facing = direction;
-  player.swingAngle = direction;
+  const direction = angleBetween(player, aim);
+  player.facing = player.swingAngle = direction;
   player.swing = 0.24;
   const hits = game.creatures.filter(enemy => {
     const gap = distance(player, enemy);
-    const angle = Math.atan2(enemy.y - player.y, enemy.x - player.x) - direction;
+    const angle = angleBetween(player, enemy) - direction;
     return enemy.hp > 0 && gap < weapon.reach + enemy.radius * 0.5 &&
       (gap < enemy.radius || Math.cos(angle) > Math.cos(weapon.arc));
   }).sort((a, b) => distance(player, a) - distance(player, b));
@@ -96,8 +99,9 @@ export function focusedStructure(game, aim) {
   const hearth = game.world.hearth;
   const nearHearth = hearth && distance(game.player, hearth) <= HEARTH_REACH ? hearth : null;
   if (!aim) return nearHearth;
-  let selected = nearHearth && hearthAim(hearth, aim) <= 33 ? hearth : null;
-  let nearest = selected ? Math.min(distance(aim, hearth), hearthAim(hearth, aim) + 15) : Infinity;
+  const hearthGap = nearHearth ? hearthAim(hearth, aim) : Infinity;
+  let selected = hearthGap <= 33 ? hearth : null;
+  let nearest = selected ? Math.min(distance(aim, hearth), hearthGap + 15) : Infinity;
   for (const item of game.world.structures) {
     if (item.hp <= 0 || distance(game.player, item) > HEARTH_REACH) continue;
     const lift = item.kind === 'lantern' ? 40 : item.kind === 'wall' ? 16 : 12;
@@ -125,7 +129,6 @@ export function performAction(game, action, aim) {
 }
 
 export function structurePrompt(game, target) {
-  if (!target) return '';
   if (target.kind === 'hearth') {
     if (!game.inventory.wood) return 'Hearth  /  Need wood to feed';
     if (target.fuel > 91) return 'Hearth  /  Fuel full';

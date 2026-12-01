@@ -1,11 +1,11 @@
 import { hash, TAU } from '../core/math.mjs';
 import { SHELL_X, SHELL_Y, insideShell } from '../world/shell.mjs';
-import { line, oval, polygon } from './ink.js';
+import { line, linearGradient, oval, paintPath, polygon } from './ink.js';
 
 const PAD = 28;
 const shells = new Map();
 
-function shellPath(ctx, inset = 0) {
+function shellPath(ctx, inset) {
   ctx.beginPath();
   ctx.ellipse(0, 0, SHELL_X - inset, SHELL_Y - inset * 0.75, 0, 0, TAU);
 }
@@ -21,6 +21,10 @@ function scutePoints(x, y, radius) {
   });
 }
 
+function insetPoints(points, x, y, scale) {
+  return points.map(([px, py]) => [x + (px - x) * scale, y + (py - y) * scale]);
+}
+
 function shellPlates(ctx, region, title) {
   const radius = 91;
   const grid = Math.sqrt(3) * radius;
@@ -32,19 +36,16 @@ function shellPlates(ctx, region, title) {
       const seam = title ? '#283b32' : '#273d3459';
       polygon(ctx, points, region.ground, seam, title ? 5 : 3);
       if (!title) {
-        const slope = ctx.createLinearGradient(x, y - radius, x + 14, y + radius);
-        slope.addColorStop(0, '#f5dd9d60');
-        slope.addColorStop(0.35, '#e5d1a00c');
-        slope.addColorStop(0.72, '#142f3a10');
-        slope.addColorStop(1, '#192c3d67');
+        const slope = linearGradient(ctx, x, y - radius, x + 14, y + radius,
+          [[0, '#f5dd9d60'], [0.35, '#e5d1a00c'], [0.72, '#142f3a10'], [1, '#192c3d67']]);
         polygon(ctx, points, slope);
       }
       ctx.globalAlpha = 0.08 + hash(row, column, 19) * 0.21;
       polygon(ctx, points, hash(column, row, 17) < 0.42 ? '#192c34' : '#dfd59b');
       ctx.globalAlpha = 1;
-      const inset = points.map(([px, py]) => [x + (px - x) * 0.88, y + (py - y) * 0.88]);
+      const inset = insetPoints(points, x, y, 0.88);
       if (title) polygon(ctx, inset, null, '#ded09738', 2);
-      const rim = points.map(([px, py]) => [x + (px - x) * 0.96, y + (py - y) * 0.96]);
+      const rim = insetPoints(points, x, y, 0.96);
       line(ctx, rim.slice(title ? 2 : 3, 6), title ? '#dfd19a56' : '#dfd19a32', 2);
       if (hash(column, row, 67) < 0.7) {
         const spot = inset[Math.floor(hash(row, column, 29) * 6)];
@@ -55,10 +56,16 @@ function shellPlates(ctx, region, title) {
   }
 }
 
+function shellSample(i, xSalt, ySalt, xSeed, ySeed) {
+  return [
+    (hash(i, xSalt, xSeed) - 0.5) * SHELL_X * 2,
+    (hash(i, ySalt, ySeed) - 0.5) * SHELL_Y * 2,
+  ];
+}
+
 function mossGrowth(ctx, region, title) {
   for (let i = 0; i < 165; i++) {
-    const x = (hash(i, 1, 41) - 0.5) * SHELL_X * 2;
-    const y = (hash(i, 2, 41) - 0.5) * SHELL_Y * 2;
+    const [x, y] = shellSample(i, 1, 2, 41, 41);
     if (!insideShell(x, y, 29) || Math.hypot(x, y) < 135 && i % 4) continue;
     const size = 8 + hash(i, 3, 41) * 35;
     ctx.globalAlpha = (title ? 0.14 : 0.22) + hash(i, 4, 41) * 0.26;
@@ -69,16 +76,14 @@ function mossGrowth(ctx, region, title) {
   }
   ctx.globalAlpha = 1;
   for (let i = 0; i < 2400; i++) {
-    const x = (hash(i, 64, 41) - 0.5) * SHELL_X * 2;
-    const y = (hash(i, 25, 13) - 0.5) * SHELL_Y * 2;
+    const [x, y] = shellSample(i, 64, 25, 41, 13);
     if (!insideShell(x, y, 23)) continue;
     const width = 1 + hash(i, 4) * 3;
     ctx.fillStyle = i % 4 ? '#e9df9b39' : '#263f3159';
     ctx.fillRect(x, y, width, Math.max(1, width * 0.45));
   }
   for (let i = 0; i < 305; i++) {
-    const x = (hash(i, 5, 71) - 0.5) * SHELL_X * 2;
-    const y = (hash(i, 9, 96) - 0.5) * SHELL_Y * 2;
+    const [x, y] = shellSample(i, 5, 9, 71, 96);
     if (!insideShell(x, y, 33) || Math.hypot(x, y) < 45) continue;
     const lean = hash(i, 7) * 16 - 8;
     const tuft = 4 + hash(i, 8) * 11;
@@ -135,10 +140,8 @@ function makeShell(region, title) {
   mossGrowth(ctx, region, title);
   if (!title) rimHabitat(ctx);
   ctx.restore();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#4d4938';
   shellPath(ctx, 15);
-  ctx.stroke();
+  paintPath(ctx, null, '#4d4938', 3);
   for (let i = 0; i < 115; i++) {
     const angle = i / 115 * TAU;
     const x = Math.cos(angle);

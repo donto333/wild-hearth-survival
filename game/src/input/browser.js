@@ -1,16 +1,18 @@
 import { createSound } from '../audio/synth.js';
 import { createGame, stepGame } from '../core/expedition.mjs';
-import { clamp } from '../core/math.mjs';
+import { clamp, distance, mix } from '../core/math.mjs';
 import { hudHit } from '../hud/field-hud.js';
 import { screenButtonHit } from '../hud/screens.js';
 import { createFeedback, readEvents, stepFeedback } from '../render/feedback.js';
-import { renderScene, toScreen, toWorld } from '../render/scene.js';
+import { CENTER_Y, FOLLOW_ZOOM, renderScene, toScreen, toWorld } from '../render/scene.js';
+import { footfall } from '../render/underland.js';
+import { signaledWaves } from '../render/warnings.js';
 import { composeShot, createUi, SHOT_WIDTH, SHOT_HEIGHT } from '../shots/scenes.js';
 import { performAction, swing } from '../survival/actions.mjs';
 import { craftWeapon, placeStructure, recipeAvailable } from '../survival/building.mjs';
 import { RECIPES } from '../survival/recipes.mjs';
 import { stormFlash } from '../weather/atmosphere.js';
-import { advanceCamera, playerCamera, rumbleCamera } from './camera.js';
+import { rimPoint } from '../world/shell.mjs';
 import { attachPlaytestHook } from './playtest-hook.js';
 
 const canvas = document.querySelector('#game');
@@ -28,6 +30,34 @@ let unit;
 let viewport;
 const ACTION_KEYS = { f: 'interact', e: 'eat', r: 'roast', h: 'heal', q: 'flare' };
 
+function playerCamera({ x, y }) {
+  return { x, y, zoom: FOLLOW_ZOOM };
+}
+
+function advanceCamera(camera, game, pointer, w, h, dt) {
+  const { player, creatures } = game;
+  const danger = creatures.filter(enemy => enemy.hp > 0 && distance(player, enemy) < 440)
+    .sort((a, b) => distance(a, player) - distance(b, player))[0];
+  const wave = signaledWaves(game)[0];
+  const threat = danger ?? (wave && rimPoint(wave.side, 0, 0.9));
+  const mouseX = pointer ? clamp((pointer.x - w / 2) * 0.17, -77, 77) : 0;
+  const mouseY = pointer ? clamp((pointer.y - h * CENTER_Y) * 0.17, -65, 65) : 0;
+  const lookX = threat ? clamp((threat.x - player.x) * 0.21, -60, 60) : 0;
+  const lookY = threat ? clamp((threat.y - player.y) * 0.21, -44, 44) : 0;
+  const ease = 1 - Math.exp(-dt * 6.5);
+  camera.x = mix(camera.x, player.x + mouseX + lookX, ease);
+  camera.y = mix(camera.y, player.y + mouseY + lookY, ease);
+}
+
+function rumbleCamera({ x, y, zoom }, time, { shake }) {
+  const step = footfall(time);
+  return {
+    x: x + step * 0.48 + Math.sin(time * 111) * shake,
+    y: y + step + Math.sin(time * 154) * shake * 0.6,
+    zoom,
+  };
+}
+
 function resize() {
   const shotAspect = SHOT_WIDTH / SHOT_HEIGHT;
   const cssWidth = Math.min(innerWidth, innerHeight * (ui.capture ? shotAspect : 2.15));
@@ -35,17 +65,18 @@ function resize() {
   canvas.style.width = cssWidth + 'px';
   canvas.style.height = cssHeight + 'px';
   viewport = canvas.getBoundingClientRect();
-  unit = ui.capture ? viewport.width / SHOT_WIDTH : Math.min(viewport.width / 1150, viewport.height / 760,
-    Math.max(viewport.width / 1280, viewport.height / 800));
-  width = ui.capture ? SHOT_WIDTH : viewport.width / unit;
-  height = ui.capture ? SHOT_HEIGHT : viewport.height / unit;
+  const { width: viewWidth, height: viewHeight } = viewport;
+  unit = ui.capture ? viewWidth / SHOT_WIDTH : Math.min(viewWidth / 1150, viewHeight / 760,
+    Math.max(viewWidth / SHOT_WIDTH, viewHeight / SHOT_HEIGHT));
+  width = ui.capture ? SHOT_WIDTH : viewWidth / unit;
+  height = ui.capture ? SHOT_HEIGHT : viewHeight / unit;
   const ratio = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.max(1, Math.round(viewport.width * ratio));
-  canvas.height = Math.max(1, Math.round(viewport.height * ratio));
-  mask.canvas.width = canvas.width;
-  mask.canvas.height = canvas.height;
+  const pixelWidth = Math.max(1, Math.round(viewWidth * ratio));
+  const pixelHeight = Math.max(1, Math.round(viewHeight * ratio));
   for (const context of [ctx, mask]) {
-    context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    context.canvas.width = pixelWidth;
+    context.canvas.height = pixelHeight;
+    context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
   }
   ui.pointer = shot && aim ? toScreen(aim, drawnCamera, width, height) : null;
   if (!shot) aim = null;
@@ -75,13 +106,17 @@ function interactive() {
   let lastFrame = null;
   let holding = false;
 
-  function setScreen(screen) {
+  function resetInput() {
     pressed.clear();
     holding = false;
+    lastFrame = null;
+  }
+
+  function setScreen(screen) {
+    resetInput();
     ui.pointer = null;
     aim = null;
     ui.screen = screen;
-    lastFrame = null;
     if (screen === 'playing') canvas.focus({ preventScroll: true });
   }
 
@@ -98,21 +133,27 @@ function interactive() {
   }
 
   function pause() {
-    pressed.clear();
-    holding = false;
-    lastFrame = null;
     if (ui.screen === 'playing') setScreen('paused');
+    else resetInput();
+  }
+
+  function activateScreenButton() {
+    if (ui.screen === 'paused') setScreen('playing');
+    else start();
+  }
+
+  function cancelCraft() {
+    ui.crafting = false;
+    ui.placement = null;
   }
 
   function specificRecipe(id) {
-    if (!recipeAvailable(game, id)) return;
     if (id === 'spear' || id === 'barbed') {
-      craftWeapon(game, id);
-      ui.placement = null;
-    } else {
+      if (craftWeapon(game, id)) cancelCraft();
+    } else if (recipeAvailable(game, id)) {
       ui.placement = id;
+      ui.crafting = false;
     }
-    ui.crafting = false;
   }
 
   function toggleCraft() {
@@ -131,6 +172,7 @@ function interactive() {
   const fromEvent = event => ({ x: (event.clientX - viewport.left) / unit, y: (event.clientY - viewport.top) / unit });
   const hit = point => hudHit(game, ui, width, height, point);
   const world = point => toWorld(point, drawnCamera, width, height);
+  const fieldPointer = () => ui.pointer && !hit(ui.pointer) ? ui.pointer : null;
 
   canvas.addEventListener('pointermove', event => {
     ui.pointer = fromEvent(event);
@@ -145,9 +187,7 @@ function interactive() {
     sound.unlock(event);
     const point = ui.pointer = fromEvent(event);
     if (ui.screen !== 'playing') {
-      if (!screenButtonHit(ui.screen, point, width, height)) return;
-      if (ui.screen === 'paused') setScreen('playing');
-      else start();
+      if (screenButtonHit(ui.screen, point, width, height)) activateScreenButton();
       return;
     }
 
@@ -169,8 +209,9 @@ function interactive() {
       swing(game, aim);
     }
   });
-  addEventListener('pointerup', () => { holding = false; });
-  addEventListener('pointercancel', () => { holding = false; });
+  for (const event of ['pointerup', 'pointercancel']) {
+    addEventListener(event, () => { holding = false; });
+  }
 
   addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
@@ -184,16 +225,13 @@ function interactive() {
     }
     sound.unlock(event);
     if (ui.screen !== 'playing') {
-      if (ui.screen === 'paused' && (key === 'escape' || key === 'enter')) setScreen('playing');
-      else if (key === 'enter') start();
+      if (key === 'enter' || ui.screen === 'paused' && key === 'escape') activateScreenButton();
       return;
     }
 
     if (key === 'escape') {
-      if (ui.crafting || ui.placement) {
-        ui.crafting = false;
-        ui.placement = null;
-      } else pause();
+      if (ui.crafting || ui.placement) cancelCraft();
+      else pause();
       return;
     }
     if (key === 'c') {
@@ -212,25 +250,23 @@ function interactive() {
     }
     pressed.add(key);
     if (ACTION_KEYS[key]) {
-      const target = ui.pointer && !hit(ui.pointer) ? world(ui.pointer) : null;
-      performAction(game, ACTION_KEYS[key], target);
+      const pointer = fieldPointer();
+      performAction(game, ACTION_KEYS[key], pointer && world(pointer));
     }
   });
 
   addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()));
-  addEventListener('blur', pause);
-  canvas.addEventListener('blur', pause);
+  for (const target of [window, canvas]) target.addEventListener('blur', pause);
   document.addEventListener('visibilitychange', () => {
-    lastFrame = null;
     if (document.hidden) pause();
+    else lastFrame = null;
   });
 
   function simulate(seconds, input) {
     stepGame(game, seconds, input);
     readEvents(game, feedback, sound);
     if (game.outcome !== 'playing') {
-      ui.crafting = false;
-      ui.placement = null;
+      cancelCraft();
       setScreen(game.outcome);
       if (game.outcome === 'victory') drawnCamera = camera = { x: 250, y: 0, zoom: 0.64 };
     }
@@ -252,7 +288,7 @@ function interactive() {
     if (ui.screen === 'playing') {
       const previousTime = time;
       time += dt;
-      const pointer = ui.pointer && !hit(ui.pointer) && !ui.crafting ? ui.pointer : null;
+      const pointer = ui.crafting ? null : fieldPointer();
       aim = pointer && world(pointer);
       if (aim && holding && !ui.placement && !game.cooldown) swing(game, aim);
       simulate(dt, controls());

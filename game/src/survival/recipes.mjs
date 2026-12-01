@@ -5,14 +5,18 @@ export const ITEMS = {
   resin: { name: 'Resin', color: '#ffbd6f' },
 };
 
+function recipe(id, name, cost, detail, placement) {
+  return { id, name, cost, detail, ...placement };
+}
+
 export const RECIPES = [
-  { id: 'hearth', name: 'Hearth', cost: { wood: 4, stone: 2 }, detail: 'Fire wards off creatures. Feed with F.', radius: 25 },
-  { id: 'wall', name: 'Thorn wall', cost: { wood: 3 }, detail: 'Blocks skitterlings.', radius: 9, half: 36, hp: 48 },
-  { id: 'snare', name: 'Snare spikes', cost: { wood: 2, stone: 2 }, detail: 'Kills skitterlings. Stops a Ramhorn charge.', radius: 29, hp: 3 },
-  { id: 'canopy', name: 'Reed canopy', cost: { wood: 6 }, detail: 'Shelters the hearth from rain and storms.' },
-  { id: 'lantern', name: 'Lure lantern', cost: { wood: 3, stone: 2 }, detail: 'Draws Wispmoths away from the hearth.', radius: 16, hp: 3 },
-  { id: 'spear', name: 'Spear', cost: { wood: 3, stone: 2 }, detail: 'Reach flying Wispmoths and stunned Ramhorns.' },
-  { id: 'barbed', name: 'Barbed spear', cost: { wood: 2, resin: 2 }, detail: 'Upgrade a spear to pierce armored shells.' },
+  recipe('hearth', 'Hearth', { wood: 4, stone: 2 }, 'Fire wards off creatures. Feed with F.', { radius: 25 }),
+  recipe('wall', 'Thorn wall', { wood: 3 }, 'Blocks skitterlings.', { radius: 9, half: 36, hp: 48 }),
+  recipe('snare', 'Snare spikes', { wood: 2, stone: 2 }, 'Kills skitterlings. Stops a Ramhorn charge.', { radius: 29, hp: 3 }),
+  recipe('canopy', 'Reed canopy', { wood: 6 }, 'Shelters the hearth from rain and storms.'),
+  recipe('lantern', 'Lure lantern', { wood: 3, stone: 2 }, 'Draws Wispmoths away from the hearth.', { radius: 16, hp: 3 }),
+  recipe('spear', 'Spear', { wood: 3, stone: 2 }, 'Reach flying Wispmoths and stunned Ramhorns.'),
+  recipe('barbed', 'Barbed spear', { wood: 2, resin: 2 }, 'Upgrade a spear to pierce armored shells.'),
 ];
 
 export const RECIPE = Object.fromEntries(RECIPES.map(recipe => [recipe.id, recipe]));

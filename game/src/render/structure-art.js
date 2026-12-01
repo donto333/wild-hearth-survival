@@ -1,19 +1,16 @@
 import { hash, TAU } from '../core/math.mjs';
 import { rect, turned, union } from './geometry.js';
-import { box, line, oval, polygon } from './ink.js';
+import { box, closedCurve, line, oval, polygon } from './ink.js';
 
-export function drawFire(ctx, time, power = 1) {
+function drawFire(ctx, time, power) {
   for (const [i, tone] of ['#c74e43', '#ef8147', '#f9b35d', '#fff3aa'].entries()) {
     const size = (1 - i * 0.173) * (0.58 + power * 0.42);
     const wave = Math.sin(time * (5 + i * 2) + i * 1.7);
-    ctx.beginPath();
-    ctx.moveTo(-16 * size, -6);
-    ctx.bezierCurveTo(-30 * size, -27 * size, wave * 11 - 3, -31 * size, wave * 7 - 3, -56 * size);
-    ctx.bezierCurveTo(wave * 9 + 16, -39 * size, 5 * size, -21 * size, 18 * size, -29 * size);
-    ctx.bezierCurveTo(28 * size, -18 * size, 20 * size, -5, 10 * size, -4);
-    ctx.closePath();
-    ctx.fillStyle = tone;
-    ctx.fill();
+    closedCurve(ctx, [-16 * size, -6], [
+      [-30 * size, -27 * size, wave * 11 - 3, -31 * size, wave * 7 - 3, -56 * size],
+      [wave * 9 + 16, -39 * size, 5 * size, -21 * size, 18 * size, -29 * size],
+      [28 * size, -18 * size, 20 * size, -5, 10 * size, -4],
+    ], tone);
   }
   for (let i = 0; i < 10; i++) {
     const life = (time * 0.83 + hash(i, 5)) % 1;
@@ -112,17 +109,17 @@ export function structureBounds(item) {
 }
 
 export function drawStructure(ctx, item, time, ghost = false) {
+  const { x, y, kind, radius, valid, canopy: sheltered, hp, maxHp } = item;
   ctx.save();
-  ctx.translate(item.x, item.y);
+  ctx.translate(x, y);
   if (ghost) {
     ctx.globalAlpha = 0.68;
-    oval(ctx, 0, 0, (item.radius || 30) + 10, 16, item.valid ? '#9ff2a855' : '#ff826e66',
-      item.valid ? '#dcffc4' : '#ffa994', 2);
+    oval(ctx, 0, 0, (radius || 30) + 10, 16, valid ? '#9ff2a855' : '#ff826e66', valid ? '#dcffc4' : '#ffa994', 2);
   }
-  if (item.kind === 'hearth' && item.canopy) canopy(ctx);
-  ART[item.kind](ctx, item, time);
-  if (!ghost && item.maxHp) {
-    const fraction = item.hp / item.maxHp;
+  if (kind === 'hearth' && sheltered) canopy(ctx);
+  ART[kind](ctx, item, time);
+  if (!ghost && maxHp) {
+    const fraction = hp / maxHp;
     box(ctx, -20, 10, 40, 5, 2, '#2c322e', '#41362e');
     box(ctx, -19, 11, Math.max(1, 38 * fraction), 3, 1, fraction > 0.35 ? '#e4c789' : '#f79a7a');
   }

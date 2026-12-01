@@ -3,7 +3,7 @@ import { SPECIES } from '../creatures/bestiary.mjs';
 import { DAY_SECONDS, SIDES } from '../world/journey.mjs';
 import { rimPoint } from '../world/shell.mjs';
 import { clamp, distance } from '../core/math.mjs';
-import { box, lettering, line, polygon } from './ink.js';
+import { box, lettering, line, polygon, translateCanvas } from './ink.js';
 import { creatureIcon } from './creature-art.js';
 
 export function signaledWaves(game) {
@@ -30,18 +30,17 @@ export function groupSides(waves) {
 
 export function drawRimSignals(ctx, waves) {
   for (const [side, group] of groupSides(waves)) {
-    for (const [i, row] of group.entries()) {
+    for (const [i, { kind, count }] of group.entries()) {
       const point = rimPoint(side, (i - (group.length - 1) / 2) * 0.17, 0.99);
-      const color = SPECIES[row.kind].color;
-      ctx.save();
-      ctx.translate(point.x, point.y);
+      const color = SPECIES[kind].color;
+      translateCanvas(ctx, point.x, point.y);
       ctx.rotate(SIDES[side].angle);
       line(ctx, [[-34, -11], [-45, 0], [-34, 11]], '#ffcd85', 4);
       ctx.rotate(-SIDES[side].angle);
       box(ctx, -32, -21, 64, 42, 4, '#28231f', '#ffcd85', 2);
       lettering(ctx, 'INCOMING', 0, -11, 11, { color: '#ffcd85', align: 'center' });
-      creatureIcon(ctx, row.kind, -10, 8, ICON_SCALE[row.kind]);
-      lettering(ctx, row.count, 16, 8, 16, { color, align: 'center' });
+      creatureIcon(ctx, kind, -10, 8, ICON_SCALE[kind]);
+      lettering(ctx, count, 16, 8, 16, { color, align: 'center' });
       ctx.restore();
     }
   }
@@ -69,17 +68,16 @@ export function edgeSignals(game, waves, project, w, h) {
 export function drawEdgeSignals(ctx, signals) {
   for (const { side, rows, length, x, y } of signals) {
     const arrow = SIDES[side].angle;
-    ctx.save();
-    ctx.translate(x + 18, y + 20);
+    translateCanvas(ctx, x + 18, y + 20);
     ctx.rotate(arrow);
     polygon(ctx, [[-12, -12], [11, 0], [-12, 12], [-7, 0]], '#d7a567', '#ffdb97', 1.6);
     ctx.restore();
     box(ctx, x + 33, y, length - 27, 40, 8, '#252921eb', '#a48458', 1.7);
     lettering(ctx, SIDES[side].short, x + 46, y + 20, 16, { align: 'center' });
-    for (const [i, row] of rows.entries()) {
+    for (const [i, { kind, count }] of rows.entries()) {
       const px = x + 67 + i * 48;
-      creatureIcon(ctx, row.kind, px, y + 20, ICON_SCALE[row.kind]);
-      lettering(ctx, row.count, px + 16, y + 20, 16, { color: SPECIES[row.kind].color });
+      creatureIcon(ctx, kind, px, y + 20, ICON_SCALE[kind]);
+      lettering(ctx, count, px + 16, y + 20, 16, { color: SPECIES[kind].color });
     }
   }
 }

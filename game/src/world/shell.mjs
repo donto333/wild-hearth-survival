@@ -1,15 +1,15 @@
-import { clamp, distance, hash, seededRandom, TAU } from '../core/math.mjs';
+import { clamp, hash, seededRandom, TAU } from '../core/math.mjs';
 import { SIDES } from './journey.mjs';
 
 export const SHELL_X = 845;
 export const SHELL_Y = 550;
-export const PLAYER_RADIUS = 12;
+const PLAYER_RADIUS = 12;
 
 export const RESOURCE = {
-  reedwood: { item: 'wood', name: 'Reedwood', reach: 30, height: 74, color: '#d8ba85' },
-  shellstone: { item: 'stone', name: 'Shellstone', reach: 27, height: 30, color: '#c0d6d3' },
-  glowcap: { item: 'food', name: 'Glowcaps', reach: 25, height: 25, color: '#bce581' },
-  amber: { item: 'resin', name: 'Amber seam', reach: 27, height: 33, color: '#ffc268' },
+  reedwood: { item: 'wood', name: 'Reedwood', reach: 30, height: 74 },
+  shellstone: { item: 'stone', name: 'Shellstone', reach: 27, height: 30 },
+  glowcap: { item: 'food', name: 'Glowcaps', reach: 25, height: 25 },
+  amber: { item: 'resin', name: 'Amber seam', reach: 27, height: 33 },
 };
 
 export function reedwoodScale(node) {
@@ -20,7 +20,7 @@ export function insideShell(x, y, margin = 0) {
   return (x / (SHELL_X - margin)) ** 2 + (y / (SHELL_Y - margin)) ** 2 <= 1;
 }
 
-export function constrainToShell(actor, margin) {
+function constrainToShell(actor, margin) {
   const length = Math.hypot(actor.x / (SHELL_X - margin), actor.y / (SHELL_Y - margin));
   if (length > 1) {
     actor.x /= length;
@@ -78,6 +78,16 @@ export function wallGap(wall, x, y) {
 export function blockingWall(world, x, y, margin) {
   return world.structures.find(item =>
     item.kind === 'wall' && item.hp > 0 && wallGap(item, x, y) < item.radius + margin);
+}
+
+export function moveCreature(world, creature, x, y) {
+  const wall = creature.kind !== 'moth' && blockingWall(world, x, y, creature.radius);
+  if (!wall) {
+    creature.x = x;
+    creature.y = y;
+    constrainToShell(creature, creature.radius);
+  }
+  return wall;
 }
 
 export function movePlayer(world, player, dx, dy) {

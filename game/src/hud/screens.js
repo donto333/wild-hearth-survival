@@ -1,4 +1,4 @@
-import { box, lettering, line, oval } from '../render/ink.js';
+import { box, fillRect, lettering, line, linearGradient, oval } from '../render/ink.js';
 import { icon } from './icons.js';
 import { keycap, label, panel, plaque, section, TONES, within } from './panels.js';
 import { CONTENT_SUMMARY } from './field-hud.js';
@@ -31,31 +31,26 @@ function button(ctx, rect, name) {
   keycap(ctx, 'Enter', rect.x + rect.w - 70, rect.y + rect.h / 2 - 12, 54);
 }
 
-function titleButton(w, h) {
+function titleButton(h) {
   return { x: 57, y: Math.min(371, h * 0.46), w: 274, h: 53 };
 }
 
 function title(ctx, w, h) {
-  const gradient = ctx.createLinearGradient(0, 0, w * 0.73, 0);
-  gradient.addColorStop(0, '#181d20f0');
-  gradient.addColorStop(0.49, '#231f24bb');
-  gradient.addColorStop(1, '#231f2400');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, w, h);
-  const bottom = ctx.createLinearGradient(0, h - 250, 0, h);
-  bottom.addColorStop(0, '#24272400');
-  bottom.addColorStop(1, '#171b1aef');
-  ctx.fillStyle = bottom;
-  ctx.fillRect(0, h - 250, w, 250);
+  const gradient = linearGradient(ctx, 0, 0, w * 0.73, 0,
+    [[0, '#181d20f0'], [0.49, '#231f24bb'], [1, '#231f2400']]);
+  fillRect(ctx, 0, 0, w, h, gradient);
+  fillRect(ctx, 0, h - 250, w, 250,
+    linearGradient(ctx, 0, h - 250, 0, h, [[0, '#24272400'], [1, '#171b1aef']]));
   const top = Math.min(h * 0.16, 140);
   section(ctx, 'A FIVE-NIGHT SURVIVAL GAME', 61, top);
-  lettering(ctx, 'MOSSBACK', 53, top + 69, 105, { color: '#f1d29a', outline: true, family: 'Georgia, serif' });
+  lettering(ctx, 'MOSSBACK', 53, top + 69, 105, { color: '#f1d29a', outline: true });
   lettering(ctx, 'Nights on the walking isle', 61, top + 134, 32, { color: '#f3e5c6' });
   line(ctx, [[61, top + 162], [393, top + 162]], '#c4a36e9c', 1.4);
   label(ctx, 'Make camp on the shell of a wandering titan.', 61, top + 189, 18, { color: TONES.cream });
   label(ctx, 'Survive five nights to reach the Calving Shore.', 61, top + 215, 18, { color: TONES.cream });
-  button(ctx, titleButton(w, h), 'Begin crossing');
-  label(ctx, CONTENT_SUMMARY, 61, titleButton(w, h).y + 78, 17, { color: TONES.gold });
+  const begin = titleButton(h);
+  button(ctx, begin, 'Begin crossing');
+  label(ctx, CONTENT_SUMMARY, 61, begin.y + 78, 17, { color: TONES.gold });
   lessonCards(ctx, 54, h - 161, Math.min(w - 108, 1020));
 }
 
@@ -109,8 +104,7 @@ export function drawScreen(ctx, screen, game, w, h) {
     return;
   }
   if (screen === 'playing') return;
-  ctx.fillStyle = '#131617a5';
-  ctx.fillRect(0, 0, w, h);
+  fillRect(ctx, 0, 0, w, h, '#131617a5');
   const rect = modalBounds(screen, w, h);
   panel(ctx, rect.x, rect.y, rect.w, rect.h);
   if (screen === 'paused') pause(ctx, rect);
@@ -118,6 +112,6 @@ export function drawScreen(ctx, screen, game, w, h) {
 }
 
 export function screenButtonHit(screen, point, w, h) {
-  const rect = screen === 'title' ? titleButton(w, h) : modalButton(modalBounds(screen, w, h));
+  const rect = screen === 'title' ? titleButton(h) : modalButton(modalBounds(screen, w, h));
   return within(point, rect);
 }

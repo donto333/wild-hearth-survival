@@ -1,4 +1,4 @@
-import { box, lettering, line, oval, polygon } from '../render/ink.js';
+import { box, lettering, line, linearGradient, oval, polygon } from '../render/ink.js';
 
 export const TONES = {
   gold: '#eac385', cream: '#f7e8c8', mild: '#d5c5a6', green: '#c8dd9e', error: '#f8a78f',
@@ -6,9 +6,7 @@ export const TONES = {
 
 export function panel(ctx, x, y, w, h, trim = true) {
   box(ctx, x + 2, y + 5, w, h, 13, '#14191d65');
-  const shell = ctx.createLinearGradient(x, y, x, y + h);
-  shell.addColorStop(0, '#343831f5');
-  shell.addColorStop(1, '#202722f8');
+  const shell = linearGradient(ctx, x, y, x, y + h, [[0, '#343831f5'], [1, '#202722f8']]);
   box(ctx, x, y, w, h, 13, shell, '#725a43', 2.4);
   box(ctx, x + 4, y + 4, w - 8, h - 8, 9, null, '#ab88585c', 1);
   if (!trim) return;
@@ -24,7 +22,7 @@ export function plaque(ctx, x, y, w, h, active, disabled = false) {
 }
 
 export function section(ctx, value, x, y) {
-  lettering(ctx, value, x, y, 15, { color: TONES.gold, family: 'Georgia, serif' });
+  lettering(ctx, value, x, y, 15, { color: TONES.gold });
 }
 
 export function label(ctx, value, x, y, size = 15, options = {}) {

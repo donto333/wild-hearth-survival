@@ -1,9 +1,13 @@
 import { WEAPONS } from '../survival/actions.mjs';
 import { rect, turned, union } from './geometry.js';
-import { line, oval, polygon } from './ink.js';
+import { line, oval, paintPath, polygon, translateCanvas } from './ink.js';
 
 const SCALE = 1.13;
 const BODY = rect(-29, -42, 52, 55);
+
+function survivorScale({ x, y, w, h }) {
+  return rect(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+}
 
 function weaponPose(player, knife) {
   const progress = player.swing ? 1 - player.swing / 0.24 : 0;
@@ -23,14 +27,14 @@ export function playerBounds(game) {
   const { angle, grip, lift, scale } = weaponPose(game.player, knife);
   const blade = turned(knife ? rect(9, 4, 29, 12) : rect(-22, 1, 79, 17), angle);
   const box = union(BODY, rect(blade.x * scale + grip, blade.y * scale + lift, blade.w * scale, blade.h * scale));
-  return rect(box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE);
+  return survivorScale(box);
 }
 
 export function swingBounds(game) {
   const { angle } = weaponPose(game.player, game.weapon === 'knife');
   const reach = WEAPONS[game.weapon].reach * 0.73 + 4;
   const box = turned(rect(reach * 0.59, -reach * 0.73, reach * 0.41, reach * 1.10), angle);
-  return rect(box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE);
+  return survivorScale(box);
 }
 
 function weapon(ctx, id) {
@@ -51,18 +55,17 @@ export function drawSurvivor(ctx, game, time) {
   const { progress, angle, grip, lift, scale } = weaponPose(player, game.weapon === 'knife');
   const look = Math.cos(player.facing);
   const stride = Math.sin(player.stride) * Math.min(1, Math.hypot(player.vx, player.vy) / 90) * 5;
-  ctx.save();
-  ctx.translate(player.x, player.y);
+  translateCanvas(ctx, player.x, player.y);
   ctx.scale(SCALE, SCALE);
   oval(ctx, 0, 4, 22, 9, '#13242bce');
-  ctx.save();
-  ctx.translate(grip, lift);
+  translateCanvas(ctx, grip, lift);
   ctx.rotate(angle);
   ctx.scale(scale, scale);
   weapon(ctx, game.weapon);
   ctx.restore();
-  oval(ctx, -8, 4 + stride * 0.5, 7, 4.5, '#49352f', '#aab9a3', 1.3);
-  oval(ctx, 8, 4 - stride * 0.5, 7, 4.5, '#49352f', '#aab9a3', 1.3);
+  for (const side of [-1, 1]) {
+    oval(ctx, side * 8, 4 - side * stride * 0.5, 7, 4.5, '#49352f', '#aab9a3', 1.3);
+  }
   const tail = -look * 8 + Math.sin(time * 6) * 2;
   polygon(ctx, [[-10, -25], [10, -25], [20, -1], [tail, 7], [tail - 16, 3], [-18, -5]],
     player.flash ? '#d3faf1' : '#0ea396', '#ddffe3', 2.7);
@@ -78,21 +81,17 @@ export function drawSurvivor(ctx, game, time) {
     line(ctx, [[Math.sign(hand) * 16, -10], [hand, -8]], '#57cbb1', 5);
     oval(ctx, hand, -8, 3.4, 3.8, '#ffc487', '#995f48', 1);
   }
-  ctx.translate(grip, lift);
-  ctx.rotate(angle);
   if (player.swing) {
+    ctx.translate(grip, lift);
+    ctx.rotate(angle);
     const reach = WEAPONS[game.weapon].reach * 0.73;
     ctx.globalAlpha = 0.94 * (1 - progress);
     ctx.beginPath();
     ctx.arc(0, 0, reach, -0.78, 0.33);
-    ctx.lineWidth = 8 - progress * 5;
-    ctx.strokeStyle = '#f8d89b88';
-    ctx.stroke();
+    paintPath(ctx, null, '#f8d89b88', 8 - progress * 5);
     ctx.beginPath();
     ctx.arc(0, 0, reach - 4, -0.64, 0.37);
-    ctx.strokeStyle = '#fff0bb';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
+    paintPath(ctx, null, '#fff0bb', 2.4);
   }
   ctx.restore();
 }

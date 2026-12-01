@@ -23,6 +23,10 @@ function objectiveRect(w, h) {
   return { x: 16, y: h - 49, w: w - 461, h: 34 };
 }
 
+function bannerRect(w) {
+  return { x: 268, y: 16, w: w - 670, h: 86 };
+}
+
 const GATHER = ['DAY: GATHER FAR,', 'BE HOME BY DUSK'];
 const BUILD = ['BUILD THE ANSWER', 'TO TONIGHT'];
 const BOSS = ['NIGHT 5:', 'THE BARNACLE MATRIARCH'];
@@ -39,10 +43,10 @@ function phaseBanner({ clock }, ui) {
 }
 
 function drawBanner(ctx, banner, w, cover) {
-  const width = w - 670;
+  const { x, y, w: width, h } = bannerRect(w);
   const [title, detail, size = 36] = banner;
-  const center = 268 + width / 2;
-  panel(ctx, 268, 16, width, 86);
+  const center = x + width / 2;
+  panel(ctx, x, y, width, h);
   const rows = cover ? [[title, 36, 39], [detail, 64, size], [CONTENT_SUMMARY, 87, 17]]
     : [[title, 40, 39], [detail, 77, size]];
   for (const [text, y, fontSize] of rows) {
@@ -63,7 +67,7 @@ export function hudRects(game, ui, w, h) {
     forecastLayout(w, game.forecasts[game.clock.index]), objectiveRect(w, h),
     beltPanel(w, h), muteRect(w, h), ...beltLayout(w, h).slice(5),
   ];
-  if (banner) rects.push({ x: 268, y: 16, w: w - 670, h: 86 });
+  if (banner) rects.push(bannerRect(w));
   if (ui.crafting) rects.push(craftingLayout(game, w, h));
   return rects;
 }
@@ -82,12 +86,13 @@ export function hudHit(game, ui, w, h, point) {
 }
 
 function ready(game, action) {
+  const { inventory, player } = game;
   switch (action) {
-    case 'interact': return game.inventory.wood > 0 && Boolean(focusedStructure(game, null)?.fuel <= 91);
-    case 'eat': return game.inventory.food > 0 && !game.player.eatRest;
-    case 'roast': return game.inventory.food > 0 && nearLitHearth(game) && !game.player.eatRest;
-    case 'heal': return game.inventory.resin > 0 && game.player.health < 100 && !game.player.healRest;
-    case 'flare': return game.inventory.resin > 0 && nearLitHearth(game) && !game.flareRest;
+    case 'interact': return inventory.wood > 0 && focusedStructure(game, null)?.fuel <= 91;
+    case 'eat':
+    case 'roast': return inventory.food > 0 && !player.eatRest && (action === 'eat' || nearLitHearth(game));
+    case 'heal': return inventory.resin > 0 && player.health < 100 && !player.healRest;
+    case 'flare': return inventory.resin > 0 && nearLitHearth(game) && !game.flareRest;
     default: return recipeAvailable(game, action);
   }
 }
@@ -115,9 +120,8 @@ export function drawFieldHud(ctx, game, ui, w, h) {
 export function worldPrompt(game, ui, aim) {
   if (!aim || ui.crafting || ui.capture) return null;
   const spot = ui.placement && placementAt(game, ui.placement, aim);
-  const direct = !spot && focusedStructure(game, aim);
-  const node = !spot && !direct && aimedNode(game, aim);
-  const structure = direct;
+  const structure = !spot && focusedStructure(game, aim);
+  const node = !spot && !structure && aimedNode(game, aim);
   const target = spot || structure || node;
   const text = spot ? (spot.valid ? 'Click to place' : spot.reason)
     : structure ? structurePrompt(game, structure)
@@ -126,7 +130,7 @@ export function worldPrompt(game, ui, aim) {
 }
 
 export function drawReticle(ctx, p, prompt, w, h) {
-  if (!prompt || !p || p.x < 8 || p.y < 8 || p.x > w - 8 || p.y > h - 8) return;
+  if (!prompt || p.x < 8 || p.y < 8 || p.x > w - 8 || p.y > h - 8) return;
   const color = prompt.spot ? (prompt.spot.valid ? '#ddffc6' : '#f8a689') : '#fce8ae';
   oval(ctx, p.x, p.y, 7, 7, null, color, 1.4);
   line(ctx, [[p.x - 11, p.y], [p.x - 5, p.y]], color, 1.5);

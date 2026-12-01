@@ -13,25 +13,24 @@ export function admitArrivals(game, clock) {
   const waves = game.forecasts[clock.index].arrivals;
   while (game.arrivalIndex < waves.length && waves[game.arrivalIndex].at <= clock.time - DAY_SECONDS) {
     const wave = waves[game.arrivalIndex++];
+    const { kind, side, at, brood, count } = wave;
     const pack = [];
-    if (wave.kind === 'matriarch') {
+    if (kind === 'matriarch') {
       game.broodNests = waves.filter(entry => entry.brood).map((entry, i) =>
         ({ ...entry, ...rimPoint(entry.side, i ? 0.18 : -0.18, 0.9) }));
     }
-    for (let i = 0; i < wave.count; i++) {
-      const spread = (i - (wave.count - 1) / 2) * 0.072;
-      const point = rimPoint(wave.side, spread, 0.89);
-      const creature = makeCreature(wave.kind, point, game.random());
-      creature.entrySide = wave.side;
-      creature.entryTime = wave.at;
-      creature.brood = wave.brood;
+    for (let i = 0; i < count; i++) {
+      const spread = (i - (count - 1) / 2) * 0.072;
+      const point = rimPoint(side, spread, 0.89);
+      const creature = makeCreature(kind, point, game.random());
+      Object.assign(creature, { entrySide: side, entryTime: at, brood });
       game.creatures.push(creature);
       pack.push(creature);
     }
     game.arrivals.push({ day: clock.day, ...wave, members: pack.map(({ kind, x, y, entrySide }) => ({ kind, x, y, entrySide })) });
-    emit(game, 'arrival', rimPoint(wave.side, 0, 0.89), '', SPECIES[wave.kind].color);
-    if (wave.brood) {
-      const nest = game.broodNests.find(entry => entry.at === wave.at);
+    emit(game, 'arrival', rimPoint(side, 0, 0.89), '', SPECIES[kind].color);
+    if (brood) {
+      const nest = game.broodNests.find(entry => entry.at === at);
       if (nest) {
         nest.hatched = true;
         emit(game, 'brood', nest, 'BROOD HATCHING', '#ffc77c');

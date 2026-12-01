@@ -1,7 +1,7 @@
 import { hash, TAU } from '../core/math.mjs';
 import { CALVING_SHORE } from '../world/journey.mjs';
 import { insideShell, SHELL_X, SHELL_Y } from '../world/shell.mjs';
-import { line, oval, polygon } from './ink.js';
+import { closedCurve, fillRect, line, linearGradient, oval, polygon, translateCanvas } from './ink.js';
 
 const LANDSCAPES = [
   ['#3c6e67', '#7f9265', '#31594b'], ['#436c80', '#7c9478', '#496d67'],
@@ -15,8 +15,9 @@ export function drawUnderland(ctx, camera, w, h, clock, time) {
   const top = camera.y - spread * 0.7;
   const right = camera.x + spread * 0.65;
   const bottom = camera.y + spread * 0.7;
-  ctx.fillStyle = clock.region.land;
-  ctx.fillRect(left, top, right - left, bottom - top);
+  const width = right - left;
+  const height = bottom - top;
+  fillRect(ctx, left, top, width, height, clock.region.land);
   const scroll = time * 32;
   const cell = 210;
   const [water, bank, shade] = LANDSCAPES[clock.index];
@@ -45,11 +46,9 @@ export function drawUnderland(ctx, camera, w, h, clock, time) {
     }
   }
   if (clock.region === CALVING_SHORE) drawForeshore(ctx, right, top, bottom, time);
-  const wash = ctx.createLinearGradient(left, top, left, bottom);
-  wash.addColorStop(0, clock.region.sky + '45');
-  wash.addColorStop(1, clock.region.sky + '00');
-  ctx.fillStyle = wash;
-  ctx.fillRect(left, top, right - left, bottom - top);
+  const { sky } = clock.region;
+  const wash = linearGradient(ctx, left, top, left, bottom, [[0, sky + '45'], [1, sky + '00']]);
+  fillRect(ctx, left, top, width, height, wash);
   oval(ctx, -63, 53, SHELL_X + 198, SHELL_Y + 79, '#10192328');
   oval(ctx, -20, 34, SHELL_X + 132, SHELL_Y + 46, '#141a2449');
 }
@@ -69,21 +68,14 @@ function drawForeshore(ctx, right, top, bottom, time) {
 }
 
 function flipper(ctx, x, y, rotate, step) {
-  ctx.save();
-  ctx.translate(x, y);
+  translateCanvas(ctx, x, y);
   ctx.rotate(rotate + Math.sin(step) * 0.13);
   ctx.scale(1, 0.94 + Math.cos(step) * 0.06);
-  ctx.beginPath();
-  ctx.moveTo(-105, -36);
-  ctx.bezierCurveTo(-129, 46, -112, 107, -61, 164);
-  ctx.bezierCurveTo(-32, 195, 27, 194, 44, 167);
-  ctx.bezierCurveTo(67, 133, 56, 77, 116, 3);
-  ctx.closePath();
-  ctx.fillStyle = '#655849';
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#333c35';
-  ctx.stroke();
+  closedCurve(ctx, [-105, -36], [
+    [-129, 46, -112, 107, -61, 164],
+    [-32, 195, 27, 194, 44, 167],
+    [67, 133, 56, 77, 116, 3],
+  ], '#655849', '#333c35', 6);
   oval(ctx, -45, 86, 59, 46, '#867857');
   for (let k = 0; k < 5; k++) {
     const xx = -58 + k * 19;
@@ -101,22 +93,15 @@ function flipper(ctx, x, y, rotate, step) {
 
 function titanHead(ctx, time) {
   const bob = Math.sin(time * 1.8) * 9;
-  ctx.save();
-  ctx.translate(810, -99 + bob);
+  translateCanvas(ctx, 810, -99 + bob);
   ctx.rotate(0.09 + Math.sin(time) * 0.025);
-  ctx.beginPath();
-  ctx.moveTo(-164, -97);
-  ctx.bezierCurveTo(-33, -127, 32, -99, 130, -87);
-  ctx.bezierCurveTo(210, -124, 310, -92, 334, -31);
-  ctx.bezierCurveTo(374, 18, 345, 73, 288, 83);
-  ctx.bezierCurveTo(217, 103, 146, 53, 105, 62);
-  ctx.bezierCurveTo(57, 87, -52, 120, -121, 103);
-  ctx.closePath();
-  ctx.fillStyle = '#77856b';
-  ctx.strokeStyle = '#364a3f';
-  ctx.lineWidth = 8;
-  ctx.fill();
-  ctx.stroke();
+  closedCurve(ctx, [-164, -97], [
+    [-33, -127, 32, -99, 130, -87],
+    [210, -124, 310, -92, 334, -31],
+    [374, 18, 345, 73, 288, 83],
+    [217, 103, 146, 53, 105, 62],
+    [57, 87, -52, 120, -121, 103],
+  ], '#77856b', '#364a3f', 8);
   for (let i = 0; i < 42; i++) {
     const x = hash(i, 51) * 360 - 44;
     const y = hash(i, 29) * 128 - 63;

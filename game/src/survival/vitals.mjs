@@ -1,9 +1,14 @@
-import { clamp } from '../core/math.mjs';
+import { clamp, decayTimers } from '../core/math.mjs';
 import { emit } from '../core/events.mjs';
 import { lightRadius, nearLitHearth } from './hearth.mjs';
 
-export const WELL_FED = 67;
+const WELL_FED = 67;
 export const POULTICE_HEAL = 38;
+
+export function vulnerableToFrost(game, weather) {
+  return weather === 'Frost' && game.player.hunger < WELL_FED &&
+    !nearLitHearth(game, game.player, lightRadius(game));
+}
 
 export function hurtPlayer(game, amount, cause, point) {
   const player = game.player;
@@ -18,11 +23,10 @@ export function hurtPlayer(game, amount, cause, point) {
 
 export function updateVitals(game, dt, clock) {
   const player = game.player;
-  player.eatRest = Math.max(0, player.eatRest - dt);
-  player.healRest = Math.max(0, player.healRest - dt);
+  decayTimers(player, dt, 'eatRest', 'healRest');
   player.hunger = Math.max(0, player.hunger - dt * (clock.night ? 0.49 : 0.39));
   if (!player.hunger) hurtPlayer(game, dt * 4, 'Starvation');
-  if (clock.weather === 'Frost' && player.hunger < WELL_FED && !nearLitHearth(game, player, lightRadius(game))) {
+  if (vulnerableToFrost(game, clock.weather)) {
     hurtPlayer(game, dt * 2.9, 'Frost exposure');
   }
 }
