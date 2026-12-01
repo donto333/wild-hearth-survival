@@ -77,7 +77,7 @@ function lightGlows(ctx, game, camera, project, w, h) {
   }
 }
 
-export function drawLighting(ctx, mask, game, camera, project, w, h, time, title = false) {
+export function drawLighting(ctx, mask, game, camera, project, w, h, time, title = false, cover = false) {
   const { clock } = game;
   mask.save();
   mask.clearRect(0, 0, w, h);
@@ -91,6 +91,11 @@ export function drawLighting(ctx, mask, game, camera, project, w, h, time, title
     mask.globalAlpha = 1;
     mask.globalCompositeOperation = 'destination-out';
     beaconHoles(mask, game, camera, project, w, h);
+    if (cover) {
+      const { x, y } = project({ x: 1000, y: -97 }, camera, w, h);
+      const r = 325 * camera.zoom;
+      oval(mask, x, y, r, r, radial(mask, x, y, r, [[0, '#000e'], [0.54, '#000c'], [1, '#0000']]));
+    }
   }
   if (clock.weather === 'Fog') {
     mask.globalCompositeOperation = 'source-over';

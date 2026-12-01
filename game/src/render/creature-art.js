@@ -113,7 +113,7 @@ export function creatureIcon(ctx, kind, x, y, size = 1) {
 export function drawChargeLane(ctx, enemy, time) {
   if (enemy.mode !== 'windup' && enemy.mode !== 'charge') return;
   const length = enemy.kind === 'matriarch' ? 462 : 270;
-  const width = enemy.radius + 15;
+  const width = enemy.laneWidth ?? enemy.radius + 15;
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
   ctx.rotate(enemy.chargeAngle);

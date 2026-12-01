@@ -118,7 +118,8 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   for (const { actor, type, bounds } of actors) {
     if (type !== 'creature') continue;
     const text = actor.tag ?? (actor.kind === 'matriarch' ? SPECIES.matriarch.name : null);
-    if (text) labels.push({ text, x: project(actor).x, y: bounds.y - 22, color: SPECIES[actor.kind].color });
+    if (text) labels.push({ text, color: SPECIES[actor.kind].color,
+      x: project(actor).x + (actor.tagBelow ? 100 : 0), y: bounds.y + (actor.tagBelow ? bounds.h + 20 : -22) });
   }
   for (const entry of feedback.labels) {
     const p = project(entry);
@@ -153,10 +154,10 @@ export function renderScene(ctx, mask, game, ui, camera, feedback, w, h, time, a
   for (const nest of game.broodNests) drawBroodNest(ctx, nest, time);
   drawActors(ctx, layout.actors, game, time, title, true);
   ctx.restore();
-  if (game.outcome !== 'victory') drawLighting(ctx, mask, game, camera, toScreen, w, h, time, title);
+  if (game.outcome !== 'victory') drawLighting(ctx, mask, game, camera, toScreen, w, h, time, title, ui.cover);
   enterWorld(ctx, camera, w, h);
   for (const enemy of game.creatures) drawChargeLane(ctx, enemy, time);
-  drawRimSignals(ctx, layout.waves, time);
+  if (!ui.cover) drawRimSignals(ctx, layout.waves);
   drawActors(ctx, layout.actors, game, time, title, false);
   if (layout.spot) drawStructure(ctx, layout.spot, time, true);
   drawParticles(ctx, feedback);

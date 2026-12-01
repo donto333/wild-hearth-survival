@@ -108,42 +108,45 @@ function shot(game, ui, feedback, x, y, zoom, time, aim = null) {
 
 function cover(game, ui, feedback) {
   scenery(game, [
-    ['reedwood', 292, 95], ['shellstone', 403, 148],
+    ['reedwood', 352, 109], ['shellstone', 444, 108],
   ]);
   setClock(game, 1, 122);
   stock(game);
-  Object.assign(game.player, { x: 594, y: 47 });
-  build(game, 'hearth', 640, 32);
-  build(game, 'canopy', 640, 32);
+  Object.assign(game.player, { x: 630, y: 47 });
+  build(game, 'hearth', 696, 40);
+  build(game, 'canopy', 696, 40);
   game.world.hearth.fuel = 48;
-  build(game, 'wall', 504, -48);
-  build(game, 'wall', 488, 64);
-  Object.assign(game.player, { x: 635, y: 0 });
-  build(game, 'snare', 600, -104);
-  Object.assign(game.player, { x: 675, y: 68 });
-  build(game, 'lantern', 768, 144);
+  Object.assign(game.player, { x: 608, y: 45 });
+  build(game, 'wall', 560, -32);
+  build(game, 'wall', 504, 72);
+  Object.assign(game.player, { x: 535, y: -64 });
+  build(game, 'snare', 448, -136);
+  Object.assign(game.player, { x: 706, y: 76 });
+  build(game, 'lantern', 792, 104);
   craftWeapon(game, 'spear');
   game.events.length = 0;
   feedHearth(game);
-  Object.assign(game.player, { x: 600, y: 125 });
+  Object.assign(game.player, { x: 580, y: 95 });
   const hearth = game.world.hearth;
-  enemy(game, 'skitter', 350, -52, hearth, 0.14, 'Skitterling - walls');
-  enemy(game, 'skitter', 415, 28, hearth, 0.51);
-  const target = enemy(game, 'skitter', 702, 125, game.player, 0.79);
-  const ram = enemy(game, 'ram', 768, -79, { x: 600, y: -104 }, 0.3, 'Ramhorn - snare then spear');
-  Object.assign(ram, { mode: 'windup', chargeAngle: ram.facing });
-  enemy(game, 'moth', 814, 34, { x: 768, y: 144 }, 0.42, 'Wispmoth - lantern + spear');
+  enemy(game, 'skitter', 431, -25, hearth, 0.14, 'Skitterling - walls');
+  const target = enemy(game, 'skitter', 682, 94, game.player, 0.79);
+  const ram = enemy(game, 'ram', 784, -136, { x: 448, y: -136 }, 0.3, 'Ramhorn - snare then spear');
+  Object.assign(ram, { mode: 'windup', chargeAngle: ram.facing, laneWidth: 27 });
+  enemy(game, 'moth', 803, -3, { x: 792, y: 104 }, 0.42, 'Wispmoth - lantern + spear').tagBelow = true;
   game.forecasts[1] = forecastFor('Rain', [
     { kind: 'skitter', side: 3, count: 3, at: 3 }, { kind: 'ram', side: 0, count: 1, at: 17 },
-    { kind: 'moth', side: 1, count: 1, at: 20 }, { kind: 'skitter', side: 1, count: 3, at: 31 },
+    { kind: 'moth', side: 1, count: 1, at: 20 }, { kind: 'skitter', side: 3, count: 3, at: 31 },
   ]);
   game.arrivalIndex = 3;
   swing(game, target);
   game.player.swing = 0.12;
   readEvents(game, feedback);
+  feedback.labels[0].lift -= 3;
+  feedback.labels[1].x += 60;
   stepFeedback(feedback, 0.055);
+  ui.cover = true;
   ui.headline = ['BURN IT OR BUILD IT', '5 nights on a walking titan - reach the Calving Shore', 23];
-  return shot(game, ui, feedback, 594, -18, 1.53, 12.7);
+  return shot(game, ui, feedback, 735, -69, 1.42, 12.7);
 }
 
 function gather(game, ui, feedback) {

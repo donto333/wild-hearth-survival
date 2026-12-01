@@ -20,8 +20,13 @@ export function drawCampStatus(ctx, game, x, y) {
   vitality(ctx, 'heart', 'HEALTH', x, y + 12, Math.ceil(game.player.health), '#e38677');
   vitality(ctx, 'food', 'HUNGER', x, y + 50, Math.floor(game.player.hunger), '#bcd486');
   const camp = game.world.hearth;
-  const fuel = Math.ceil(camp?.fuel ?? 0);
-  vitality(ctx, 'hearth', 'FUEL', x, y + 88, fuel, fuel < 28 ? '#e88f63' : '#f0be79');
+  if (camp) {
+    const fuel = Math.ceil(camp.fuel);
+    vitality(ctx, 'hearth', 'FUEL', x, y + 88, fuel, fuel < 28 ? '#e88f63' : '#f0be79');
+  } else {
+    icon(ctx, 'hearth', x + 22, y + 106, 0.82);
+    label(ctx, 'No hearth yet', x + 38, y + 106, 17, { color: TONES.mild });
+  }
   for (const [i, [item, name]] of Object.entries({ wood: 'WOOD', stone: 'STONE', food: 'CAPS', resin: 'RESIN' }).entries()) {
     const bx = x + 13 + i * 54;
     box(ctx, bx, y + 135, 50, 68, 6, '#222920', '#6e6048');
@@ -99,7 +104,7 @@ export function beltPanel(w, h) {
   return { x: (w - BELT_WIDTH) / 2, y: h - 126, w: BELT_WIDTH, h: 70 };
 }
 
-export function drawBelt(ctx, ui, w, h, ready) {
+export function drawBelt(ctx, ui, w, h, ready, hearth) {
   const belt = beltLayout(w, h);
   const { x, y, w: width, h: height } = beltPanel(w, h);
   panel(ctx, x, y, width, height, false);
@@ -114,6 +119,10 @@ export function drawBelt(ctx, ui, w, h, ready) {
     const active = id === 'craft' ? ui.crafting || Boolean(ui.placement) : ready(id);
     const keyWidth = key.length > 1 ? 38 : 24;
     plaque(ctx, x, y, w, h, active, !active);
+    if (id === 'interact' && !hearth) {
+      label(ctx, 'Build a hearth first', x + 12, y + h / 2, 17, { color: TONES.mild });
+      continue;
+    }
     keycap(ctx, key, x + 5, y + (h - 23) / 2, keyWidth, 17);
     icon(ctx, kind, x + keyWidth + 15, y + h / 2, 0.68);
     label(ctx, name, x + keyWidth + 26, y + h / 2, 17, { color: active ? TONES.cream : TONES.mild });

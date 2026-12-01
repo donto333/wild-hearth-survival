@@ -68,6 +68,7 @@ export function hudHit(game, ui, w, h, point) {
     if (hit) return hit;
   }
   const belt = beltLayout(w, h).find(rect => within(point, rect));
+  if (belt?.id === 'interact' && !game.world.hearth) return {};
   if (belt) return RECIPE[belt.id] ? { recipe: belt.id } : { action: belt.id };
   if (within(point, muteRect(w, h))) return { action: 'mute' };
   if (hudRects(game, ui, w, h).some(rect => within(point, rect))) return {};
@@ -76,7 +77,7 @@ export function hudHit(game, ui, w, h, point) {
 
 function ready(game, action) {
   switch (action) {
-    case 'interact': return Boolean(focusedStructure(game, null));
+    case 'interact': return game.inventory.wood > 0 && Boolean(focusedStructure(game, null)?.fuel <= 91);
     case 'eat': return game.inventory.food > 0 && !game.player.eatRest;
     case 'roast': return game.inventory.food > 0 && nearLitHearth(game) && !game.player.eatRest;
     case 'heal': return game.inventory.resin > 0 && game.player.health < 100 && !game.player.healRest;
@@ -98,7 +99,7 @@ export function drawFieldHud(ctx, game, ui, w, h) {
     ? 'Place ' + RECIPE[ui.placement].name.toLowerCase() + ' with a click. Esc cancels.'
     : objectiveFor(game);
   label(ctx, message, x + 78, y + 16, 17);
-  drawBelt(ctx, ui, w, h, action => ready(game, action));
+  drawBelt(ctx, ui, w, h, action => ready(game, action), game.world.hearth);
   const mute = muteRect(w, h);
   plaque(ctx, mute.x, mute.y, mute.w, mute.h, false);
   label(ctx, ui.muted ? 'M  Sound off' : 'M  Sound on', mute.x + 8, mute.y + 17, 17);

@@ -3,7 +3,7 @@ import { SPECIES } from '../creatures/bestiary.mjs';
 import { DAY_SECONDS, SIDES } from '../world/journey.mjs';
 import { rimPoint } from '../world/shell.mjs';
 import { clamp, distance } from '../core/math.mjs';
-import { box, lettering, line, oval, polygon } from './ink.js';
+import { box, lettering, line, polygon } from './ink.js';
 import { creatureIcon } from './creature-art.js';
 
 export function signaledWaves(game) {
@@ -28,19 +28,21 @@ function groupSides(waves) {
   return sides;
 }
 
-export function drawRimSignals(ctx, waves, time) {
+export function drawRimSignals(ctx, waves) {
   for (const [side, group] of groupSides(waves)) {
     for (const [i, row] of group.entries()) {
-      const point = rimPoint(side, (i - (group.length - 1) / 2) * 0.17, 0.87);
+      const point = rimPoint(side, (i - (group.length - 1) / 2) * 0.17, 0.99);
       const color = SPECIES[row.kind].color;
-      const width = 28 + Math.sin(time * 3) * 4;
-      oval(ctx, point.x, point.y, width, 12, '#422e348c', color, 2);
-      for (const offset of [-16, 16]) {
-        line(ctx, [[point.x + offset - 6, point.y + 20], [point.x + offset, point.y + 14],
-          [point.x + offset + 6, point.y + 20]], color, 2);
-      }
-      creatureIcon(ctx, row.kind, point.x, point.y - 6, ICON_SCALE[row.kind]);
-      lettering(ctx, row.count, point.x, point.y + 29, 18, { color, outline: true, align: 'center' });
+      ctx.save();
+      ctx.translate(point.x, point.y);
+      ctx.rotate(SIDES[side].angle);
+      line(ctx, [[-34, -11], [-45, 0], [-34, 11]], '#ffcd85', 4);
+      ctx.rotate(-SIDES[side].angle);
+      box(ctx, -32, -21, 64, 42, 4, '#28231f', '#ffcd85', 2);
+      lettering(ctx, 'INCOMING', 0, -11, 11, { color: '#ffcd85', align: 'center' });
+      creatureIcon(ctx, row.kind, -10, 8, ICON_SCALE[row.kind]);
+      lettering(ctx, row.count, 16, 8, 16, { color, align: 'center' });
+      ctx.restore();
     }
   }
 }

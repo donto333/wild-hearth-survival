@@ -8,7 +8,7 @@ import { makeCreature, SPECIES } from '../game/src/creatures/bestiary.mjs';
 import { separateCreatures, updateCreatures } from '../game/src/creatures/night-behavior.mjs';
 import { overlaps, withinFrame } from '../game/src/render/geometry.js';
 import { createFeedback, readEvents } from '../game/src/render/feedback.js';
-import { FOLLOW_ZOOM, renderScene, sceneLayout } from '../game/src/render/scene.js';
+import { FOLLOW_ZOOM, renderScene, sceneLayout, toScreen } from '../game/src/render/scene.js';
 import { composeShot, createUi, SHOT_WIDTH, SHOT_HEIGHT } from '../game/src/shots/scenes.js';
 import { signaledWaves } from '../game/src/render/warnings.js';
 import { flareHearth, performAction, swing } from '../game/src/survival/actions.mjs';
@@ -393,6 +393,18 @@ for (const { name, seed } of shots) {
     name: (actor.kind ?? type) + ' at ' + Math.round(actor.x) + ', ' + Math.round(actor.y), bounds,
   })), ...labels.map(({ text, bounds }) => ({ name: text, bounds })),
     ...edges.map(({ side, bounds }) => ({ name: 'rim warning ' + side, bounds }))];
+  if (name === '1-cover') {
+    const ram = game.creatures.find(enemy => enemy.kind === 'ram');
+    const laneStart = toScreen(ram, camera, w, h);
+    const halfWidth = (ram.laneWidth + 1.25) * camera.zoom;
+    const lane = { x: laneStart.x - 298 * camera.zoom, y: laneStart.y - halfWidth,
+      w: 299 * camera.zoom, h: 2 * halfWidth };
+    const obstructions = boxes.filter(box => !box.name.startsWith('ram at')).map(box => box.bounds);
+    assert.ok(obstructions.every(box => !overlaps(lane, box, 4)), 'Cover charge lane is obstructed');
+    const face = { x: 860, y: 219, w: 384, h: 284 };
+    assert.ok([...hud, ...boxes.map(box => box.bounds)].every(box => !overlaps(face, box, 6)),
+      'Cover titan face is obstructed');
+  }
   for (const [i, { name: object, bounds }] of boxes.entries()) {
     assert.ok(withinFrame(bounds, w, h, 6), name + ': ' + object + ' is clipped');
     assert.ok(hud.every(box => !overlaps(box, bounds, 6)), name + ': ' + object + ' is under the HUD');
@@ -402,7 +414,13 @@ for (const { name, seed } of shots) {
   }
   globalThis.document = { createElement: () => ({ getContext: testCanvas }) };
   try {
+    const hudText = [];
+    ctx.fillText = text => hudText.push(text);
     renderScene(ctx, testCanvas(), game, ui, camera, feedback, w, h, time, aim);
+    if (name === '2-gather') {
+      assert.ok(hudText.includes('No hearth yet') && hudText.includes('Build a hearth first'));
+      assert.ok(!hudText.includes('FUEL') && hudText.every(text => !String(text).startsWith('Feed fire')));
+    }
   } finally {
     delete globalThis.document;
   }
