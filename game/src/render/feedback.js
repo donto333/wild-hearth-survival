@@ -1,8 +1,8 @@
 import { hash, TAU } from '../core/math.mjs';
-import { oval } from './ink.js';
+import { line, oval } from './ink.js';
 
 export function createFeedback() {
-  return { particles: [], labels: [], phase: null, shake: 0, serial: 0 };
+  return { particles: [], labels: [], shake: 0, serial: 0 };
 }
 
 const IMPACTS = {
@@ -13,7 +13,8 @@ const IMPACTS = {
 export function readEvents(game, feedback, sound) {
   for (const event of game.events.splice(0)) {
     const count = IMPACTS[event.kind] ?? 0;
-    const spread = event.kind === 'flare' ? 270 : 105;
+    const hit = event.kind === 'hit';
+    const spread = event.kind === 'flare' ? 270 : hit ? 200 : 105;
     for (let i = 0; i < count; i++) {
       const serial = ++feedback.serial;
       const angle = hash(serial, 26) * TAU;
@@ -21,22 +22,21 @@ export function readEvents(game, feedback, sound) {
       const side = Math.cos(angle) < 0 ? -1 : 1;
       feedback.particles.push({
         x: event.x + (event.kind === 'resin' ? side * 35 : 0),
-        y: event.y - 6, vx: Math.cos(angle) * speed,
+        y: event.y - (hit ? 13 : 6), vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 13, life: 0.28 + hash(serial, 32) * 0.59,
-        color: event.color, size: 1.3 + hash(serial, 8) * 2.7,
+        color: hit ? '#fff6db' : event.color, spark: hit, size: 1.3 + hash(serial, 8) * 2.7,
       });
     }
-    if (event.text && ['dawn', 'dusk', 'night'].includes(event.kind)) {
-      feedback.phase = { text: event.text, life: 2.8 };
-    } else if (event.text) {
+    if (event.text) {
       const previous = feedback.labels.at(-1);
       const amber = event.kind === 'resin';
       if (amber && previous?.amber && previous.x === event.x && previous.y === event.y) {
         previous.text = '+' + ++previous.amber + ' amber';
         previous.life = 1.28;
       } else {
-        feedback.labels.push({ x: event.x, y: event.y, lift: 43, text: amber ? '+1 amber' : event.text,
-          amber: amber ? 1 : 0, color: event.color, life: event.kind === 'charge' ? 0.82 : 1.28 });
+        feedback.labels.push({ x: event.x, y: event.y, lift: 43, feed: event.kind === 'feed', text: amber ? '+1 amber' : event.text,
+          amber: amber ? 1 : 0, color: hit ? '#fff0ae' : event.color, size: hit ? 23 : 17,
+          life: event.kind === 'charge' ? 0.82 : 1.28 });
       }
     }
     if (event.kind === 'hit' || event.kind === 'hurt' || event.kind === 'flare') {
@@ -47,7 +47,6 @@ export function readEvents(game, feedback, sound) {
 }
 
 export function stepFeedback(feedback, dt) {
-  if (feedback.phase && (feedback.phase.life -= dt) <= 0) feedback.phase = null;
   feedback.shake *= Math.exp(-dt * 11);
   for (const mote of feedback.particles) {
     mote.x += mote.vx * dt;
@@ -67,7 +66,9 @@ export function drawParticles(ctx, feedback) {
   ctx.save();
   for (const mote of feedback.particles) {
     ctx.globalAlpha = Math.min(1, mote.life * 3.5);
-    oval(ctx, mote.x, mote.y, mote.size, mote.size, mote.color);
+    if (mote.spark) {
+      line(ctx, [[mote.x, mote.y], [mote.x - mote.vx * 0.062, mote.y - mote.vy * 0.062]], mote.color, mote.size);
+    } else oval(ctx, mote.x, mote.y, mote.size, mote.size, mote.color);
   }
   ctx.restore();
 }

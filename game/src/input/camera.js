@@ -10,7 +10,7 @@ export function playerCamera(player) {
 
 export function advanceCamera(camera, game, pointer, w, h, dt) {
   const player = game.player;
-  const danger = game.creatures.filter(enemy => distance(player, enemy) < 360)
+  const danger = game.creatures.filter(enemy => enemy.hp > 0 && distance(player, enemy) < 440)
     .sort((a, b) => distance(a, player) - distance(b, player))[0];
   const wave = signaledWaves(game)[0];
   const threat = danger ?? (wave && rimPoint(wave.side, 0, 0.9));

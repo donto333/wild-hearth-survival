@@ -6,7 +6,7 @@ import { drawScreen } from '../hud/screens.js';
 import { drawBroodNest, drawChargeLane, drawCreature, creatureBounds } from './creature-art.js';
 import { drawParticles } from './feedback.js';
 import { overlaps, rect } from './geometry.js';
-import { drawSurvivor, playerBounds } from './player-art.js';
+import { drawSurvivor, playerBounds, swingBounds } from './player-art.js';
 import { drawResource, resourceBounds } from './resource-art.js';
 import { drawShell } from './shell-art.js';
 import { drawStructure, structureBounds } from './structure-art.js';
@@ -104,7 +104,7 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   const title = ui.screen === 'title';
   const project = point => toScreen(point, camera, w, h);
   const actors = actorsOnScreen(game, camera, w, h, title, aim, time, ui.capture);
-  const waves = title || ui.capture ? [] : signaledWaves(game);
+  const waves = title ? [] : signaledWaves(game);
   const hud = title ? [] : hudRects(game, ui, w, h);
   const prompt = worldPrompt(game, ui, aim);
   const labels = [];
@@ -122,20 +122,18 @@ export function sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim) {
   }
   for (const entry of feedback.labels) {
     const p = project(entry);
-    labels.push({ ...entry, x: p.x, y: p.y - entry.lift });
+    const hearth = entry.feed && actors.find(row => row.actor === game.world.hearth);
+    labels.push({ ...entry, x: p.x, y: hearth ? hearth.bounds.y + 21 - entry.lift : p.y - entry.lift });
   }
   const actorRects = actors.map(row => row.bounds);
   if (ghost) actorRects.push(ghost);
-  const edges = title || ui.capture ? [] : edgeSignals(game, waves, project, w, h)
+  const edges = title ? [] : edgeSignals(game, waves, project, w, h)
     .filter(signal => ![...hud, ...actorRects].some(box => overlaps(box, signal.bounds, 5)));
   const bolt = boltBounds(game, time, w, h);
   const overlay = [...hud, ...edges.map(signal => signal.bounds)];
   if (bolt) overlay.push(bolt);
-  const phase = !feedback.phase || title ? [] : fitLabels(ctx,
-    [{ ...feedback.phase, x: (w - 134) / 2, y: 164, size: 22, phase: true }],
-    [...overlay, ...actors.filter(row => row.type === 'player' || row.type === 'creature').map(row => row.bounds)], w, h);
-  const blocked = [...overlay, ...actorRects, ...phase.map(entry => entry.bounds)];
-  return { actors, hud, prompt, spot, waves, edges, labels: [...phase, ...fitLabels(ctx, labels, blocked, w, h)] };
+  if (game.player.swing) overlay.push(projectedBounds(game.player, swingBounds(game), camera, w, h));
+  return { actors, hud, prompt, spot, waves, edges, labels: fitLabels(ctx, labels, [...overlay, ...actorRects], w, h) };
 }
 
 function enterWorld(ctx, camera, w, h) {

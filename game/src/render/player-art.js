@@ -20,13 +20,16 @@ function weaponPose(player, knife) {
 
 export function playerBounds(game) {
   const knife = game.weapon === 'knife';
-  const { angle, grip, lift, progress, scale } = weaponPose(game.player, knife);
+  const { angle, grip, lift, scale } = weaponPose(game.player, knife);
   const blade = turned(knife ? rect(9, 4, 29, 12) : rect(-22, 1, 79, 17), angle);
-  let box = union(BODY, rect(blade.x * scale + grip, blade.y * scale + lift, blade.w * scale, blade.h * scale));
-  if (game.player.swing && progress < 0.97) {
-    const reach = WEAPONS[game.weapon].reach * 0.73 + 4;
-    box = union(box, turned(rect(reach * 0.59, -reach * 0.73, reach * 0.41, reach * 1.10), angle));
-  }
+  const box = union(BODY, rect(blade.x * scale + grip, blade.y * scale + lift, blade.w * scale, blade.h * scale));
+  return rect(box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE);
+}
+
+export function swingBounds(game) {
+  const { angle } = weaponPose(game.player, game.weapon === 'knife');
+  const reach = WEAPONS[game.weapon].reach * 0.73 + 4;
+  const box = turned(rect(reach * 0.59, -reach * 0.73, reach * 0.41, reach * 1.10), angle);
   return rect(box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE);
 }
 

@@ -44,7 +44,7 @@ function startDawn(game, clock) {
   game.broodNests.length = 0;
   game.arrivalIndex = 0;
   regrowNodes(game.world, clock.day);
-  emit(game, 'dawn', game.player, clock.region.name);
+  emit(game, 'dawn', game.player);
 }
 
 function tick(game, dt, controls) {
@@ -65,8 +65,8 @@ function tick(game, dt, controls) {
     return;
   }
 
-  if (clock.dusk && !previous.dusk) emit(game, 'dusk', game.player, 'Approaching dusk');
-  if (clock.night && !previous.night) emit(game, 'night', game.player, 'NIGHT ' + clock.day);
+  if (clock.dusk && !previous.dusk) emit(game, 'dusk', game.player);
+  if (clock.night && !previous.night) emit(game, 'night', game.player);
   stepPlayer(game, dt, controls);
   game.cooldown = Math.max(0, game.cooldown - dt);
   for (const item of [...game.world.nodes, ...game.world.structures]) {

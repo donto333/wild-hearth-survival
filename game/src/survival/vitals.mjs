@@ -3,6 +3,7 @@ import { emit } from '../core/events.mjs';
 import { lightRadius, nearLitHearth } from './hearth.mjs';
 
 export const WELL_FED = 67;
+export const POULTICE_HEAL = 38;
 
 export function hurtPlayer(game, amount, cause, point) {
   const player = game.player;
@@ -44,7 +45,7 @@ export function healWithResin(game) {
   if (!game.inventory.resin || player.health >= 100 || player.healRest > 0) return false;
   game.inventory.resin--;
   player.healRest = 12;
-  player.health = Math.min(100, player.health + 38);
+  player.health = Math.min(100, player.health + POULTICE_HEAL);
   emit(game, 'heal', player, 'Poultice  /  −1 resin', '#fae59a');
   return true;
 }

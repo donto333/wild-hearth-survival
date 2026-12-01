@@ -47,7 +47,7 @@ export function drawRimSignals(ctx, waves, time) {
 
 export function edgeSignals(game, waves, project, w, h) {
   const sides = groupSides(waves);
-  const visibleEnemies = game.creatures.filter(enemy => distance(enemy, game.player) < 640);
+  const visibleEnemies = game.creatures.filter(enemy => enemy.hp > 0 && distance(enemy, game.player) < 640);
   for (const enemy of visibleEnemies) {
     const p = project(enemy);
     if (p.x > 30 && p.x < w - 30 && p.y > 50 && p.y < h - 120) continue;

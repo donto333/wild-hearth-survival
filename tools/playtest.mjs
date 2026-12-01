@@ -193,7 +193,9 @@ async function playtest(cdp, origin, pageErrors) {
   const invalid = await state();
   assert.equal(invalid.placement, 'hearth');
   assert.equal(invalid.inventory.wood, 4);
-  for (const { x, y } of invalid.hud) await click(x + 12, y + 8, invalid.viewport);
+  for (const { x, y, id } of invalid.hud) {
+    if (!id) await click(x + 12, y + 8, invalid.viewport);
+  }
   const blocked = await state();
   assert.equal(blocked.placement, 'hearth');
   assert.equal(blocked.cooldown, 0);

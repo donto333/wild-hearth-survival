@@ -137,7 +137,7 @@ function fallingSnow(ctx, time, w, h) {
 
 export function boltBounds(game, time, w, h) {
   if (game.clock.weather !== 'Storm' || !stormFlash(time)) return null;
-  return { x: 282, y: 145, w: Math.min(122, w - 282), h: h * 0.25 };
+  return { x: 82, y: 244, w: 122, h: h * 0.22 };
 }
 
 export function drawWeather(ctx, game, time, w, h) {

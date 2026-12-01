@@ -152,6 +152,7 @@ function creaturePose(enemy, time) {
 }
 
 function healthBar(enemy) {
+  if (!enemy.hp) return null;
   if (enemy.hp >= enemy.maxHp && enemy.kind !== 'matriarch') return null;
   const width = enemy.kind === 'matriarch' ? 133 : Math.max(32, enemy.radius * 1.6);
   return rect(-width / 2, enemy.kind === 'matriarch' ? -74 : -59, width, 8);

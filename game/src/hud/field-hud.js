@@ -1,29 +1,63 @@
 import { aimedNode, focusedStructure, structurePrompt } from '../survival/actions.mjs';
-import { placementAt } from '../survival/building.mjs';
+import { placementAt, recipeAvailable } from '../survival/building.mjs';
 import { nearLitHearth } from '../survival/hearth.mjs';
 import { objectiveFor } from '../survival/objective.mjs';
 import { RECIPE } from '../survival/recipes.mjs';
 import { RESOURCE } from '../world/shell.mjs';
-import { drawBelt, beltLayout, beltPanel, drawCampStatus, drawJourney } from './camp-status.js';
+import { DAY_SECONDS, REGIONS } from '../world/journey.mjs';
+import { CAMP_HEIGHT, drawBelt, beltLayout, beltPanel, drawCampStatus, drawJourney } from './camp-status.js';
 import { craftHit, craftingLayout, drawCrafting } from './crafting.js';
 import { drawForecast, forecastLayout } from './forecast.js';
 import { label, panel, plaque, TONES, within } from './panels.js';
-import { line, oval } from '../render/ink.js';
+import { lettering, line, oval } from '../render/ink.js';
 
 function muteRect(w, h) {
-  return { x: w - 134, y: h - 52, w: 118, h: 35 };
+  return { x: w - 134, y: h - 49, w: 118, h: 33 };
 }
 
 function objectiveRect(w, h) {
-  return { x: (w - 790) / 2, y: h - 142, w: 790, h: 34 };
+  return { x: 16, y: h - 49, w: w - 461, h: 34 };
+}
+
+const GATHER = ['DAY: GATHER FAR,', 'BE HOME BY DUSK'];
+const BUILD = ['BUILD THE ANSWER', 'TO TONIGHT'];
+const BOSS = ['NIGHT 5:', 'THE BARNACLE MATRIARCH'];
+
+function phaseBanner({ clock }, ui) {
+  if (ui.headline) return ui.headline;
+  if (clock.completed === REGIONS.length) return null;
+  if (clock.night && clock.day === REGIONS.length && clock.time - DAY_SECONDS <= 7) return BOSS;
+  if (clock.dusk && clock.remaining > 11) return BUILD;
+  if (clock.dusk || clock.night && clock.time - DAY_SECONDS <= 6) {
+    return ['NIGHT ' + clock.day + ' OF ' + REGIONS.length, 'SURVIVE TO THE CALVING SHORE', 23];
+  }
+  return clock.time < 5 ? GATHER : null;
+}
+
+function drawBanner(ctx, banner, w) {
+  const width = w - 670;
+  const [title, detail, size = 36] = banner;
+  const center = 268 + width / 2;
+  panel(ctx, 268, 16, width, 86);
+  for (const [text, y, fontSize] of [[title, 40, 39], [detail, 77, size]]) {
+    ctx.save();
+    ctx.translate(center, y);
+    ctx.font = `700 ${fontSize}px Georgia, serif`;
+    ctx.scale(Math.min(1, (width - 34) / ctx.measureText(text).width), 1);
+    lettering(ctx, text, 0, 2, fontSize, { color: '#161812', align: 'center' });
+    lettering(ctx, text, 0, 0, fontSize, { color: '#ffdc99', align: 'center' });
+    ctx.restore();
+  }
 }
 
 export function hudRects(game, ui, w, h) {
+  const banner = phaseBanner(game, ui);
   const rects = [
-    { x: 16, y: 16, w: 240, h: 208 }, { x: 268, y: 16, w: w - 670, h: 123 },
+    { x: 16, y: 16, w: 240, h: CAMP_HEIGHT }, { x: 268, y: banner ? 112 : 16, w: w - 670, h: 100 },
     forecastLayout(w, game.forecasts[game.clock.index]), objectiveRect(w, h),
-    beltPanel(w, h), muteRect(w, h),
+    beltPanel(w, h), muteRect(w, h), ...beltLayout(w, h).slice(5),
   ];
+  if (banner) rects.push({ x: 268, y: 16, w: w - 670, h: 86 });
   if (ui.crafting) rects.push(craftingLayout(game, w, h));
   return rects;
 }
@@ -34,7 +68,7 @@ export function hudHit(game, ui, w, h, point) {
     if (hit) return hit;
   }
   const belt = beltLayout(w, h).find(rect => within(point, rect));
-  if (belt) return { action: belt.id };
+  if (belt) return RECIPE[belt.id] ? { recipe: belt.id } : { action: belt.id };
   if (within(point, muteRect(w, h))) return { action: 'mute' };
   if (hudRects(game, ui, w, h).some(rect => within(point, rect))) return {};
   return null;
@@ -47,13 +81,15 @@ function ready(game, action) {
     case 'roast': return game.inventory.food > 0 && nearLitHearth(game) && !game.player.eatRest;
     case 'heal': return game.inventory.resin > 0 && game.player.health < 100 && !game.player.healRest;
     case 'flare': return game.inventory.resin > 0 && nearLitHearth(game) && !game.flareRest;
-    default: return false;
+    default: return recipeAvailable(game, action);
   }
 }
 
 export function drawFieldHud(ctx, game, ui, w, h) {
   drawCampStatus(ctx, game, 16, 16);
-  drawJourney(ctx, game.clock, 268, 16, w - 670);
+  const banner = phaseBanner(game, ui);
+  if (banner) drawBanner(ctx, banner, w);
+  drawJourney(ctx, game.clock, 268, banner ? 112 : 16, w - 670);
   drawForecast(ctx, game, w);
   const { x, y, w: width, h: height } = objectiveRect(w, h);
   panel(ctx, x, y, width, height, false);

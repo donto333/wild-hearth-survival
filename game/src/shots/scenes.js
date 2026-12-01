@@ -2,8 +2,9 @@ import { createGame } from '../core/expedition.mjs';
 import { makeCreature } from '../creatures/bestiary.mjs';
 import { createFeedback, readEvents, stepFeedback } from '../render/feedback.js';
 import { FOLLOW_ZOOM } from '../render/scene.js';
-import { placeStructure } from '../survival/building.mjs';
+import { craftWeapon, placeStructure } from '../survival/building.mjs';
 import { flareHearth, swing } from '../survival/actions.mjs';
+import { feedHearth } from '../survival/hearth.mjs';
 import { readClock, CYCLE, DAY_SECONDS, forecastFor } from '../world/journey.mjs';
 
 export const SHOT_WIDTH = 1280;
@@ -88,7 +89,7 @@ function build(game, kind, x, y) {
 }
 
 function stock(game) {
-  Object.assign(game.inventory, { wood: 26, stone: 14, food: 6, resin: 4 });
+  Object.assign(game.inventory, { wood: 32, stone: 14, food: 6, resin: 4 });
   Object.assign(game.player, { health: 88, hunger: 76 });
 }
 
@@ -107,43 +108,49 @@ function shot(game, ui, feedback, x, y, zoom, time, aim = null) {
 
 function cover(game, ui, feedback) {
   scenery(game, [
-    ['reedwood', 229, -15], ['glowcap', 226, 62], ['shellstone', 281, 150],
-    ['glowcap', 535, -168],
-    ['shellstone', 808, 148],
+    ['reedwood', 292, 95], ['shellstone', 403, 148],
   ]);
   setClock(game, 1, 122);
   stock(game);
   Object.assign(game.player, { x: 594, y: 47 });
   build(game, 'hearth', 640, 32);
   build(game, 'canopy', 640, 32);
+  game.world.hearth.fuel = 48;
   build(game, 'wall', 504, -48);
   build(game, 'wall', 488, 64);
-  build(game, 'wall', 640, 160);
   Object.assign(game.player, { x: 635, y: 0 });
   build(game, 'snare', 600, -104);
-  Object.assign(game.player, { x: 655, y: 42 });
-  build(game, 'lantern', 744, 104);
-  game.weapon = 'spear';
-  Object.assign(game.player, { x: 622, y: 110, facing: -2.85 });
+  Object.assign(game.player, { x: 675, y: 68 });
+  build(game, 'lantern', 768, 144);
+  craftWeapon(game, 'spear');
+  game.events.length = 0;
+  feedHearth(game);
+  Object.assign(game.player, { x: 600, y: 125 });
   const hearth = game.world.hearth;
-  enemy(game, 'skitter', 350, -78, hearth, 0.14, 'Skitterling - walls');
-  enemy(game, 'skitter', 407, 23, hearth, 0.51);
-  enemy(game, 'skitter', 378, 122, hearth, 0.79);
-  const ram = enemy(game, 'ram', 705, -176, { x: 600, y: -104 }, 0.3, 'Ramhorn - snare then spear');
+  enemy(game, 'skitter', 350, -52, hearth, 0.14, 'Skitterling - walls');
+  enemy(game, 'skitter', 415, 28, hearth, 0.51);
+  const target = enemy(game, 'skitter', 702, 125, game.player, 0.79);
+  const ram = enemy(game, 'ram', 768, -79, { x: 600, y: -104 }, 0.3, 'Ramhorn - snare then spear');
   Object.assign(ram, { mode: 'windup', chargeAngle: ram.facing });
-  enemy(game, 'moth', 756, 5, { x: 744, y: 104 }, 0.42, 'Wispmoth - lantern + spear');
+  enemy(game, 'moth', 814, 34, { x: 768, y: 144 }, 0.42, 'Wispmoth - lantern + spear');
   game.forecasts[1] = forecastFor('Rain', [
     { kind: 'skitter', side: 3, count: 3, at: 3 }, { kind: 'ram', side: 0, count: 1, at: 17 },
-    { kind: 'moth', side: 1, count: 1, at: 20 },
+    { kind: 'moth', side: 1, count: 1, at: 20 }, { kind: 'skitter', side: 1, count: 3, at: 31 },
   ]);
-  return shot(game, ui, feedback, 635, -45, 1.17, 12.7);
+  game.arrivalIndex = 3;
+  swing(game, target);
+  game.player.swing = 0.12;
+  readEvents(game, feedback);
+  stepFeedback(feedback, 0.055);
+  ui.headline = ['BURN IT OR BUILD IT', '5 nights on a walking titan - reach the Calving Shore', 23];
+  return shot(game, ui, feedback, 594, -18, 1.53, 12.7);
 }
 
 function gather(game, ui, feedback) {
   const seam = game.world.nodes.find(node => node.kind === 'amber' && node.rich);
   scenery(game, [
-    ['reedwood', 464, 6, true], ['reedwood', 544, 140], ['reedwood', 690, -79],
-    ['glowcap', 580, -98], ['glowcap', 420, 156], ['shellstone', 805, 124], ['shellstone', 502, -117],
+    ['reedwood', 464, 6, true], ['reedwood', 544, 140], ['reedwood', 690, -29],
+    ['glowcap', 580, -81], ['glowcap', 420, 156], ['shellstone', 805, 124], ['shellstone', 502, -106],
   ]);
   game.world.nodes.push(seam);
   Object.assign(game.player, { x: seam.x - 90, y: seam.y + 6 });
@@ -158,20 +165,23 @@ function gather(game, ui, feedback) {
 
 function craft(game, ui, feedback) {
   scenery(game, [
-    ['reedwood', -281, 42, true], ['reedwood', -129, -82], ['reedwood', 91, -90],
-    ['shellstone', -169, 116], ['glowcap', 190, 30], ['glowcap', -79, -9], ['shellstone', 191, 152],
+    ['reedwood', -281, 42, true], ['reedwood', -143, -7], ['reedwood', 91, -37],
+    ['shellstone', -202, 132], ['glowcap', 190, 30], ['shellstone', 191, 152],
   ]);
   stock(game);
+  setClock(game, 1, 86);
   Object.assign(game.player, { x: -56, y: 74, facing: -0.7 });
   build(game, 'hearth', 64, 112);
+  build(game, 'wall', -120, 146);
   game.inventory.resin = 1;
   ui.crafting = true;
+  ui.recipeIndex = 3;
   return shot(game, ui, feedback, 100, 0, 1.25, 12.7);
 }
 
 function matriarch(game, ui, feedback) {
   scenery(game, [
-    ['reedwood', -238, 55], ['reedwood', -135, -90], ['reedwood', 317, 55, true],
+    ['reedwood', -238, 55], ['reedwood', -102, -26], ['reedwood', 317, 55, true],
     ['shellstone', -189, 139], ['glowcap', 310, 142],
   ]);
   setClock(game, 4, 128);
@@ -182,14 +192,13 @@ function matriarch(game, ui, feedback) {
   game.weapon = 'barbed';
   const boss = enemy(game, 'matriarch', 169, 8, game.player, 0.4);
   boss.hp -= 152;
-  enemy(game, 'skitter', 30, -111, game.player, 0.62);
   enemy(game, 'skitter', 145, 152, game.player, 0.25);
+  game.events.length = 0;
   flareHearth(game);
-  const flare = game.events.find(event => event.kind === 'flare');
-  game.events = [flare];
   readEvents(game, feedback);
-  feedback.labels.length = 0;
-  game.flare = 1.6;
-  stepFeedback(feedback, 0.22);
+  stepFeedback(feedback, 0.11);
+  game.flare -= 0.64;
+  ui.headline = ['NIGHT 5:', 'THE BARNACLE MATRIARCH'];
+  game.arrivalIndex = 6;
   return shot(game, ui, feedback, 25, 0, 1.27, 11.27);
 }

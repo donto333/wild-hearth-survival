@@ -341,10 +341,10 @@ assert.ok(idle.damageCause);
 
 const shots = JSON.parse(readFileSync(new URL('./shots.json', import.meta.url), 'utf8'));
 const requiredLabels = {
-  '1-cover': ['Skitterling - walls', 'Ramhorn - snare then spear', 'Wispmoth - lantern + spear'],
+  '1-cover': ['Skitterling - walls', 'Ramhorn - snare then spear', 'Wispmoth - lantern + spear', '+31 fuel', '−37'],
   '2-gather': ['+2 amber'],
   '3-craft': [],
-  '4-matriarch': ['Barnacle Matriarch'],
+  '4-matriarch': ['Barnacle Matriarch', 'FLARE  /  −1 resin', '−29', '−29'],
 };
 assert.deepEqual(shots.map(shot => shot.name), Object.keys(requiredLabels));
 const w = SHOT_WIDTH;
@@ -369,7 +369,7 @@ function testCanvas() {
 for (const { name, seed } of shots) {
   const { game, ui, camera, feedback, time, aim } = composeShot(name, seed);
   const ctx = testCanvas();
-  const { actors, hud, labels, prompt } = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
+  const { actors, hud, labels, prompt, edges } = sceneLayout(ctx, game, ui, camera, feedback, w, h, time, aim);
   assert.equal(ui.screen, 'playing', name);
   assert.equal(prompt, null, name);
   assert.deepEqual(labels.map(label => label.text).sort(), [...requiredLabels[name]].sort(), name);
@@ -377,15 +377,22 @@ for (const { name, seed } of shots) {
   for (const [i, panel] of hud.entries()) {
     assert.ok(hud.slice(i + 1).every(other => !overlaps(panel, other, 6)), name + ': HUD panels overlap');
   }
+  if (name === '1-cover') {
+    assert.ok(game.player.swing && game.stats.kills === 1 && feedback.particles.some(particle => particle.spark));
+    assert.ok(edges.some(edge => edge.rows.some(row => row.kind === 'skitter')));
+  }
   if (name === '2-gather') assert.ok(game.world.nodes.some(node => node.kind === 'amber' && node.stock > 0));
+  if (name === '3-craft') assert.ok(ui.crafting && game.world.structures.some(item => item.kind === 'wall'));
   if (name === '4-matriarch') {
+    assert.ok(game.flare > 0 && game.creatures.some(enemy => enemy.kind === 'matriarch' && enemy.stun > 0));
     const bolt = boltBounds(game, time, w, h);
     assert.ok(bolt);
     assert.ok([...hud, ...labels.map(label => label.bounds)].every(box => !overlaps(bolt, box, 6)));
   }
   const boxes = [...actors.map(({ actor, type, bounds }) => ({
     name: (actor.kind ?? type) + ' at ' + Math.round(actor.x) + ', ' + Math.round(actor.y), bounds,
-  })), ...labels.map(({ text, bounds }) => ({ name: text, bounds }))];
+  })), ...labels.map(({ text, bounds }) => ({ name: text, bounds })),
+    ...edges.map(({ side, bounds }) => ({ name: 'rim warning ' + side, bounds }))];
   for (const [i, { name: object, bounds }] of boxes.entries()) {
     assert.ok(withinFrame(bounds, w, h, 6), name + ': ' + object + ' is clipped');
     assert.ok(hud.every(box => !overlaps(box, bounds, 6)), name + ': ' + object + ' is under the HUD');
@@ -405,26 +412,25 @@ for (const { name, seed } of shots) {
 const crowded = emptyGame(true);
 setClock(crowded, 104);
 const feedback = createFeedback();
-crowded.events.push(
-  { kind: 'dusk', text: 'Approaching dusk', ...crowded.player },
-  { kind: 'night', text: 'NIGHT 1', ...crowded.player },
-  ...['Thorn wall -3 wood', '+Fuel', '+Health'].map(text => ({ ...crowded.world.hearth, kind: 'build', text })),
-);
+crowded.events.push(...['Thorn wall -3 wood', '+Fuel', '+Health'].map(text =>
+  ({ ...crowded.world.hearth, kind: 'build', text })));
 readEvents(crowded, feedback);
 const ui = createUi();
 const camera = { x: 0, y: 0, zoom: FOLLOW_ZOOM };
 const aim = crowded.world.hearth;
 const { labels: crowdedLabels } = sceneLayout(testCanvas(), crowded, ui, camera, feedback, w, h, 0, aim);
-assert.ok(crowdedLabels.some(label => label.text === 'NIGHT 1'));
 assert.ok(crowdedLabels.some(label => label.text === 'F  Feed hearth'));
 assert.ok(crowdedLabels.some(label => label.text === 'Thorn wall -3 wood'));
-assert.ok(!crowdedLabels.some(label => label.text === 'Approaching dusk'));
 for (const [i, a] of crowdedLabels.entries()) {
   assert.ok(crowdedLabels.slice(i + 1).every(b => !overlaps(a.bounds, b.bounds)), a.text);
 }
 globalThis.document = { createElement: () => ({ getContext: testCanvas }) };
 try {
-  renderScene(testCanvas(), testCanvas(), crowded, ui, camera, feedback, w, h, 0, aim);
+  const ctx = testCanvas();
+  const hudText = [];
+  ctx.fillText = text => hudText.push(text);
+  renderScene(ctx, testCanvas(), crowded, ui, camera, feedback, w, h, 0, aim);
+  assert.ok(hudText.includes('NIGHT 1 OF 5') && hudText.includes('SURVIVE TO THE CALVING SHORE'));
 } finally {
   delete globalThis.document;
 }

@@ -2,6 +2,7 @@ import { clamp, distance } from '../core/math.mjs';
 import { emit } from '../core/events.mjs';
 
 export const MAX_FUEL = 100;
+export const WOOD_FUEL = 31;
 export const HEARTH_REACH = 82;
 export const FLARE_RADIUS = 390;
 
@@ -38,7 +39,8 @@ export function feedHearth(game) {
   const relight = !hearth.fuel;
   game.inventory.wood--;
   game.stats.fed++;
-  hearth.fuel = Math.min(MAX_FUEL, hearth.fuel + 31);
-  emit(game, 'feed', hearth, relight ? 'Relit  /  −1 wood' : '+Fuel  /  −1 wood');
+  const gain = Math.min(WOOD_FUEL, MAX_FUEL - hearth.fuel);
+  hearth.fuel += gain;
+  emit(game, 'feed', hearth, (relight ? 'Relit  /  ' : '') + '+' + Math.round(gain) + ' fuel');
   return true;
 }
